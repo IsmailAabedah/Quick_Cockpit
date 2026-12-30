@@ -16,10 +16,11 @@ import android.os.Looper
 import android.os.SystemClock
 import android.system.Os
 import android.system.OsConstants
+import android.view.KeyEvent
 import java.io.FileDescriptor
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.Executors
-import android.view.KeyEvent
+import java.util.concurrent.atomic.AtomicLong
 import androidx.core.content.ContextCompat
 import com.example.model.AdapterHealth
 import com.example.model.BluetoothConnectionStatus
@@ -31,6 +32,9 @@ import com.example.vehicle.LogicRepository
 import com.example.vehicle.SystemStateRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -44,6 +48,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 
 
@@ -98,7 +103,12 @@ class BluetoothRepository(
     private val diagnostics: DiagnosticCenter,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
-    private val systemStateRepository: SystemStateRepository? = null
+    private val systemStateRepository: SystemStateRepository? = null,
+    private val requestA2dpAcquire: () -> Unit = {
+        context.sendBroadcast(Intent("net.easyconn.a2dp.acquire").apply {
+            setPackage(ZHONGHONG_BT_PACKAGE)
+        })
+    }
 ) {
     companion object {
         const val ZHONGHONG_BT_PACKAGE = "com.zhonghong.bluetooth"
@@ -152,8 +162,11 @@ class BluetoothRepository(
     private var mediaSessionManager: MediaSessionManager? = null
     private var mediaSessionListenerRegistered = false
     private var activeBtController: MediaController? = null
+    @Volatile
     private var playbackSignalSource = BluetoothPlaybackStatePolicy.SignalSource.UNKNOWN
+    @Volatile
     private var playbackSignalAtElapsedMs = 0L
+    private val playbackObservationRevision = AtomicLong(0L)
     private var audioFallbackProgress = BluetoothPlaybackStatePolicy.SampleProgress()
 
     private val activeSessionsListener =
@@ -600,6 +613,20 @@ class BluetoothRepository(
             playbackStateKnown = true,
             playbackStateAssumed = assumed
         )
+        playbackObservationRevision.incrementAndGet()
+    }
+
+    /** True only for a recent, non-assumed stopped state from MediaSession or the vendor. */
+    fun hasFreshAuthoritativeStoppedPlayback(): Boolean {
+        val snapshot = _state.value
+        val observationAgeMs = SystemClock.elapsedRealtime() - playbackSignalAtElapsedMs
+        return BluetoothPlaybackStatePolicy.isAuthoritativeStoppedObservation(
+            source = playbackSignalSource,
+            playbackStateKnown = snapshot.playbackStateKnown,
+            playbackStateAssumed = snapshot.playbackStateAssumed,
+            isPlaying = snapshot.isPlaying,
+            observationAgeMs = observationAgeMs
+        )
     }
 
     private fun applyVendorPlaybackState(playing: Boolean) {
@@ -749,9 +776,11 @@ class BluetoothRepository(
      * in the same source session; media-button commands retain the existing one-shot guard.
      */
     private suspend fun ensureBtSourceWithHandshake(
-        retryFailedAttempt: Boolean = false
+        retryFailedAttempt: Boolean = false,
+        shouldContinue: () -> Boolean = { true }
     ): Int? = withContext(ioDispatcher) {
-        val current = logicRepository.querySourceIdSync() ?: logicRepository.state.value.sourceId
+        if (!shouldContinue()) return@withContext null
+        val current = logicRepository.querySourceIdSync() ?: return@withContext null
         when (val decision = a2dpAcquireGate.begin(current, retryFailedAttempt)) {
             BluetoothA2dpAcquireGate.Decision.AlreadyAcquired -> {
                 return@withContext 3
@@ -772,18 +801,18 @@ class BluetoothRepository(
                 var confirmed = false
                 try {
                     try {
-                        val intent = Intent("net.easyconn.a2dp.acquire").apply {
-                            setPackage(ZHONGHONG_BT_PACKAGE)
-                        }
-                        context.sendBroadcast(intent)
+                        requestA2dpAcquire()
                         diagnostics.log("BluetoothRepository", "INFO", "Sent one-shot net.easyconn.a2dp.acquire (prevSource=$current)")
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
                     } catch (t: Throwable) {
                         diagnostics.log("BluetoothRepository", "WARN", "Failed sending net.easyconn.a2dp.acquire: ${t.message}")
                     }
 
                     repeat(HANDSHAKE_MAX_POLLS) { step ->
                         delay(HANDSHAKE_POLL_INTERVAL_MS)
-                        val polled = logicRepository.querySourceIdSync() ?: logicRepository.state.value.sourceId
+                        if (!shouldContinue()) return@withContext null
+                        val polled = logicRepository.querySourceIdSync() ?: return@withContext null
                         if (polled == 3) {
                             confirmed = true
                             diagnostics.log("BluetoothRepository", "INFO", "Logic source became 3 after ${(step + 1) * HANDSHAKE_POLL_INTERVAL_MS}ms")
@@ -791,7 +820,9 @@ class BluetoothRepository(
                         }
                     }
 
-                    val finalSrc = logicRepository.querySourceIdSync() ?: logicRepository.state.value.sourceId
+                    if (!shouldContinue()) return@withContext null
+                    // Never use a cached StateFlow value as a substitute for a failed live read.
+                    val finalSrc = logicRepository.querySourceIdSync() ?: return@withContext null
                     confirmed = finalSrc == 3
                     if (confirmed) {
                         diagnostics.log("BluetoothRepository", "INFO", "Logic source became 3 at the end of the A2DP handshake")
@@ -808,11 +839,13 @@ class BluetoothRepository(
     }
 
     fun acquireA2dpSource(retryFailedAttempt: Boolean = false) {
-        scope.launch(ioDispatcher) {
-            commandMutex.withLock {
-                ensureBtSourceWithHandshake(retryFailedAttempt)
-            }
-        }
+        scope.launch(ioDispatcher) { commandMutex.withLock { ensureBtSourceWithHandshake(retryFailedAttempt) } }
+    }
+    suspend fun acquireA2dpSourceAndAwait(
+        retryFailedAttempt: Boolean = false,
+        shouldContinue: () -> Boolean = { true }
+    ): Int? = commandMutex.withLock {
+        ensureBtSourceWithHandshake(retryFailedAttempt, shouldContinue)
     }
 
     private fun findActiveBtController(): MediaController? {
@@ -1013,8 +1046,10 @@ class BluetoothRepository(
 
         scope.launch(ioDispatcher) {
             try {
-                commandMutex.withLock {
-                    ensureBtSourceWithHandshake()
+                val acquiredSource = commandMutex.withLock { ensureBtSourceWithHandshake() }
+                if (acquiredSource != 3 || logicRepository.querySourceIdSync() != 3) {
+                    diagnostics.log("BluetoothRepository", "WARN", "Bluetooth music command skipped: Logic source 3 was not confirmed")
+                    return@launch
                 }
                 enqueueReservedSerialCommand(command.wireCommand) {
                     applyAssumedCommandState(command)
@@ -1024,12 +1059,126 @@ class BluetoothRepository(
                         "Bluetooth music serial command sent: ${command.name}"
                     )
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (t: Throwable) {
                 disableDirectSerialControls("Bluetooth music command queue failed")
                 diagnostics.log("BluetoothRepository", "WARN", "Bluetooth music command queue failed: ${t.message}")
             }
         }
         return true
+    }
+
+    /** Wait for A2DP acquisition and the allow-listed serial write to finish. */
+    suspend fun sendMusicCommandAndAwait(
+        command: BluetoothMusicCommand,
+        shouldContinue: () -> Boolean = { true },
+        onCommandSent: (() -> Unit)? = null
+    ): Boolean {
+        val current = _state.value
+        if (!current.btControlProbeComplete || !current.btControlAvailable) return false
+        if (!PhoneNumberPolicy.isAllowedWireCommand(command.wireCommand)) return false
+        if (!shouldContinue() || !reserveSerialButton("MUSIC_" + command.button.name)) return false
+        return try {
+            val acquiredSource = commandMutex.withLock {
+                ensureBtSourceWithHandshake(shouldContinue = shouldContinue)
+            }
+            if (acquiredSource != 3 || !shouldContinue() || logicRepository.querySourceIdSync() != 3) return false
+            val completion = CompletableDeferred<Boolean>()
+            val queued = enqueueReservedSerialCommand(
+                command.wireCommand,
+                onSuccess = {
+                    applyAssumedCommandState(command)
+                    onCommandSent?.invoke()
+                    diagnostics.log("BluetoothRepository", "INFO", "Bluetooth command sent: " + command.name)
+                },
+                onResult = { sent -> completion.complete(sent) }
+            )
+            if (!queued) return false
+            // Keep the source gate until the serial worker reports completion, even on cancellation.
+            withContext(NonCancellable) { completion.await() }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Throwable) {
+            diagnostics.log("BluetoothRepository", "WARN", "Awaited BT command failed: " + (failure.message ?: "unknown"))
+            false
+        }
+    }
+
+    /**
+     * After a deliberate Bluetooth source selection, wait briefly for the startup serial-port
+     * probe before issuing the idempotent PLAY command. Do not substitute Android media keys or
+     * pretend that an unavailable direct-control route started playback.
+     */
+    suspend fun playAfterSourceSelection(
+        shouldContinue: () -> Boolean = { true },
+        readinessTimeoutMs: Long = 1_800L
+    ): Boolean {
+        val deadline = SystemClock.elapsedRealtime() + readinessTimeoutMs.coerceAtLeast(0L)
+        while (SystemClock.elapsedRealtime() <= deadline) {
+            if (!shouldContinue()) return false
+            val current = _state.value
+            if (current.btControlProbeComplete) {
+                if (!current.btControlAvailable) return false
+                return sendMusicCommandAndAwait(
+                    command = BluetoothMusicCommand.PLAY,
+                    shouldContinue = shouldContinue
+                )
+            }
+            delay(50L)
+        }
+        diagnostics.log(
+            "BluetoothRepository",
+            "WARN",
+            "Bluetooth autoplay skipped: direct serial-control readiness probe did not finish"
+        )
+        return false
+    }
+
+    /**
+     * PAUSE is not enough for a local USB takeover: COMMAND_ASSUMED only records that the serial
+     * write was accepted. Wait for a newer authoritative MediaSession/vendor stopped observation.
+     */
+    suspend fun pauseAndAwaitAuthoritativeStopped(
+        shouldContinue: () -> Boolean = { true },
+        timeoutMs: Long = 2_200L
+    ): Boolean {
+        if (!shouldContinue()) return false
+        // Capture before queuing PAUSE. A MediaSession/vendor STOPPED callback can arrive while
+        // the serial worker is still completing the write; capturing in onCommandSent would move
+        // the baseline past that callback and incorrectly time out a successful pause.
+        val revisionBeforePause = playbackObservationRevision.get()
+        val sent = sendMusicCommandAndAwait(
+            command = BluetoothMusicCommand.PAUSE,
+            shouldContinue = shouldContinue
+        )
+        if (!sent || !shouldContinue()) return false
+        val baseline = revisionBeforePause
+
+        val deadline = SystemClock.elapsedRealtime() + timeoutMs.coerceAtLeast(0L)
+        while (SystemClock.elapsedRealtime() <= deadline) {
+            if (!shouldContinue()) return false
+            val snapshot = _state.value
+            val revision = playbackObservationRevision.get()
+            val observationAgeMs = SystemClock.elapsedRealtime() - playbackSignalAtElapsedMs
+            if (BluetoothPlaybackStatePolicy.isFreshAuthoritativeStoppedObservation(
+                    source = playbackSignalSource,
+                    playbackStateKnown = snapshot.playbackStateKnown,
+                    playbackStateAssumed = snapshot.playbackStateAssumed,
+                    isPlaying = snapshot.isPlaying,
+                    observationAgeMs = observationAgeMs,
+                    observationRevision = revision,
+                    revisionBeforePause = baseline
+                )
+            ) return true
+            delay(50L)
+        }
+        diagnostics.log(
+            "BluetoothRepository",
+            "WARN",
+            "Local USB handoff aborted: no fresh authoritative stopped Bluetooth observation after PAUSE"
+        )
+        return false
     }
 
     /** Queue one of the owner's explicitly approved telephone commands. */
@@ -1083,7 +1232,8 @@ class BluetoothRepository(
     /** Must be called only after allowlist validation and button debounce have succeeded. */
     private fun enqueueReservedSerialCommand(
         commandLine: String,
-        onSuccess: (() -> Unit)? = null
+        onSuccess: (() -> Unit)? = null,
+        onResult: ((Boolean) -> Unit)? = null
     ): Boolean {
         if (!PhoneNumberPolicy.isAllowedWireCommand(commandLine)) return false
         return try {
@@ -1095,26 +1245,37 @@ class BluetoothRepository(
                         Thread.sleep(waitMs)
                     } catch (_: InterruptedException) {
                         Thread.currentThread().interrupt()
+                        onResult?.invoke(false)
                         return@execute
                     }
                 }
 
-                val sent = writeSerialCommand(commandLine)
+                val sent = try {
+                    writeSerialCommand(commandLine)
+                } catch (failure: Throwable) {
+                    diagnostics.log("BluetoothRepository", "WARN", "Serial write threw: " + (failure.message ?: failure.javaClass.simpleName))
+                    false
+                }
                 lastSerialCommandAtMs = SystemClock.elapsedRealtime()
-                if (sent) {
-                    onSuccess?.invoke()
-                } else {
-                    disableDirectSerialControls("Serial write failed")
-                    diagnostics.log(
-                        "BluetoothRepository",
-                        "WARN",
-                        "Direct serial access failed; phone and Bluetooth direct controls disabled"
-                    )
+                try {
+                    if (sent) {
+                        onSuccess?.invoke()
+                    } else {
+                        disableDirectSerialControls("Serial write failed")
+                        diagnostics.log(
+                            "BluetoothRepository",
+                            "WARN",
+                            "Direct serial access failed; phone and Bluetooth direct controls disabled"
+                        )
+                    }
+                } finally {
+                    onResult?.invoke(sent)
                 }
             }
             true
         } catch (_: Throwable) {
             disableDirectSerialControls("Serial executor unavailable")
+            onResult?.invoke(false)
             false
         }
     }

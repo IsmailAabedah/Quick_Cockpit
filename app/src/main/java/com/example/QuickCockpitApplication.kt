@@ -28,9 +28,12 @@ import com.example.data.TpmsHistoryRepository
 import com.example.data.WeatherRepository
 import com.example.media.BluetoothRepository
 import com.example.media.MediaSourceCoordinator
+import com.example.media.MediaSourceTransitionGate
 import com.example.media.PhoneIntegrationRepository
 import com.example.media.RadioRepository
 import com.example.media.UsbMediaRepository
+import com.example.media.UsbLocalPlaybackController
+import com.example.media.UsbLocalLibraryRepository
 import com.example.service.UsbEjectGuardPolicy
 import com.example.service.UsbEjectGuardService
 import com.example.vehicle.CanRepository
@@ -119,6 +122,29 @@ class QuickCockpitApplication : Application() {
     }
 
     val usbMediaRepository by lazy { UsbMediaRepository(this, diagnostics, appScope) }
+    internal val mediaSourceTransitionGate by lazy { MediaSourceTransitionGate() }
+    internal val usbLocalLibraryRepository by lazy {
+        UsbLocalLibraryRepository(
+            factoryUsbRepository = usbMediaRepository,
+            scope = appScope
+        )
+    }
+    internal val usbLocalPlaybackController by lazy {
+        UsbLocalPlaybackController(
+            context = this,
+            logicRepository = logicRepository,
+            factoryUsbRepository = usbMediaRepository,
+            scope = appScope,
+            isCallActive = {
+                val broker = systemStateRepository.state.value
+                broker.btCallPhase == com.example.model.BtCallPhase.OUTGOING_OR_ACTIVE ||
+                    logicRepository.state.value.thirdSourceId == 13
+            },
+            isInReverse = { logicRepository.queryInReverseSync() },
+            languageProvider = { settingsRepository.settingsState.value.language },
+            sourceTransitionGate = mediaSourceTransitionGate
+        )
+    }
     val bluetoothRepository by lazy { BluetoothRepository(this, logicRepository, diagnostics, appScope, systemStateRepository = systemStateRepository) }
     val radioRepository by lazy {
         RadioRepository(
@@ -138,7 +164,10 @@ class QuickCockpitApplication : Application() {
             bluetoothRepository = bluetoothRepository,
             radioRepository = radioRepository,
             scope = appScope,
-            context = this
+            context = this,
+            usbLocalPlaybackController = usbLocalPlaybackController,
+            usbLocalLibraryRepository = usbLocalLibraryRepository,
+            sourceTransitionGate = mediaSourceTransitionGate
         )
     }
 

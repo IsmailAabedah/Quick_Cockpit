@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -76,7 +78,10 @@ class MediaHubThemeIntegrationTest {
             isSignalLevelAvailable = true,
             hasSignal = true
         ),
-        clearUsbSessions: MutableList<Unit> = mutableListOf()
+        clearUsbSessions: MutableList<Unit> = mutableListOf(),
+        mediaStateOverride: MediaState? = null,
+        localUsbActions: MutableList<String> = mutableListOf(),
+        usbQueueActions: MutableList<String> = mutableListOf()
     ) {
         composeTestRule.activity.setContent {
             var displayedSettings by remember(settings) { mutableStateOf(settings) }
@@ -88,7 +93,7 @@ class MediaHubThemeIntegrationTest {
                 ) {
                     CockpitPageViewport(modifier = Modifier.fillMaxSize()) {
                         MediaHubScreen(
-                            mediaState = MediaState(
+                            mediaState = mediaStateOverride ?: MediaState(
                                 activeSource = MediaSourceType.RADIO,
                                 radio = radioState,
                                 updatedAtMs = 1L
@@ -109,6 +114,12 @@ class MediaHubThemeIntegrationTest {
                             onDeleteRadioFavorite = { _ -> },
                             onOpenFactoryRadio = {},
                             onOpenFactoryUsbMusic = {},
+                            onUsbLocalPlayPause = { localUsbActions += "toggle" },
+                            onUsbLocalNext = { localUsbActions += "next" },
+                            onUsbLocalPrevious = { localUsbActions += "previous" },
+                            onPlayUsbFolder = { usbQueueActions += "folder:$it" },
+                            onPlayUsbAll = { usbQueueActions += "all" },
+                            onRefreshUsbLibrary = { usbQueueActions += "refresh" },
                             onSetUsbNavigationFolder = { _ -> },
                             onClearUsbNavigationSession = { clearUsbSessions += Unit },
                             onOpenFactoryBtMusic = {},
@@ -159,6 +170,88 @@ class MediaHubThemeIntegrationTest {
         composeTestRule.waitForIdle()
 
         assertEquals("Leaving the USB tab must clear its repository navigation session", 1, clearedSessions.size)
+    }
+
+    @Test
+    fun usbTransportNeverControlsAnotherSourceWhenLocalSessionIsInactive() {
+        val tracks = listOf(
+            com.example.model.UsbTrackItem(1L, "/usb/Music/one.mp3", "one.mp3", "/usb/Music", "Local song", "Artist", "Album")
+        )
+        val radioActions = mutableListOf<String>()
+        val localActions = mutableListOf<String>()
+        val usbQueueActions = mutableListOf<String>()
+        renderMediaHub(
+            settings = LauncherSettings(
+                language = AppLanguage.AR,
+                palette = ThemePalette.MIDNIGHT_LUXURY,
+                autoDetectMediaSource = false,
+                preferredMediaSource = MediaSourceType.RADIO
+            ),
+            viewportHeight = 342.dp,
+            radioActions = radioActions,
+            localUsbActions = localActions,
+            usbQueueActions = usbQueueActions,
+            mediaStateOverride = MediaState(
+                activeSource = MediaSourceType.RADIO,
+                isPlaying = true,
+                title = "Radio title must not appear as a USB track",
+                usbMounted = true,
+                usbLocalLibraryReady = true,
+                usbLocalTracks = tracks,
+                updatedAtMs = 1L
+            )
+        )
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("media_tab_usb").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("usb_play_pause_button").assertIsNotEnabled()
+        composeTestRule.onNodeWithTag("usb_play_all_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("usb_folder_1").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("usb_play_folder_button").assertIsDisplayed().performClick()
+        composeTestRule.onNodeWithTag("usb_play_all_button").performClick()
+        assertEquals(listOf("folder:/usb/Music", "all"), usbQueueActions)
+        assertTrue(radioActions.isEmpty())
+        assertTrue(localActions.isEmpty())
+        assertTrue(
+            composeTestRule.onAllNodesWithText(
+                "Radio title must not appear as a USB track",
+                useUnmergedTree = true
+            ).fetchSemanticsNodes().isEmpty()
+        )
+
+        renderMediaHub(
+            settings = LauncherSettings(
+                language = AppLanguage.AR,
+                palette = ThemePalette.MIDNIGHT_LUXURY,
+                autoDetectMediaSource = false,
+                preferredMediaSource = MediaSourceType.USB_MUSIC
+            ),
+            viewportHeight = 342.dp,
+            radioActions = radioActions,
+            localUsbActions = localActions,
+            mediaStateOverride = MediaState(
+                activeSource = MediaSourceType.USB_MUSIC,
+                isPlaying = true,
+                title = "Local song",
+                artist = "Artist",
+                usbMounted = true,
+                usbLocalPlaybackActive = true,
+                usbLocalTrackPath = tracks.single().path,
+                usbLocalQueueCount = 1,
+                usbLocalQueueTracks = tracks,
+                usbLocalQueueIndex = 0,
+                usbLocalLibraryReady = true,
+                usbLocalTracks = tracks,
+                updatedAtMs = 2L
+            )
+        )
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("media_tab_usb").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("usb_play_pause_button").assertIsEnabled().performClick()
+        assertEquals(listOf("toggle"), localActions)
+        assertTrue(radioActions.isEmpty())
     }
 
     @Test
@@ -479,6 +572,11 @@ class MediaHubThemeIntegrationTest {
             composeTestRule.onNodeWithTag("media_tab_usb").performClick()
             composeTestRule.waitForIdle()
             composeTestRule.onNodeWithTag("usb_file_browser_panel").assertIsDisplayed()
+            assertEquals(
+                "Opening USB is browse-only and must not select or start the factory USB player for $palette",
+                emptyList<MediaSourceType>(),
+                selectedSources
+            )
             composeTestRule.onNodeWithTag("usb_player_panel").assertIsDisplayed()
             assertTrue(
                 "The redundant USB AUDIO subheading must be removed for $palette",
@@ -514,9 +612,8 @@ class MediaHubThemeIntegrationTest {
             composeTestRule.onNodeWithTag("radio_frequency_display").assertIsDisplayed()
 
             assertEquals(
-                "Source-selection callbacks must remain connected for $palette",
+                "Only explicit Bluetooth, AUX and Radio selections may change the source; USB browsing must not do so for $palette",
                 listOf(
-                    MediaSourceType.USB_MUSIC,
                     MediaSourceType.BLUETOOTH_MUSIC,
                     MediaSourceType.AUX,
                     MediaSourceType.RADIO
@@ -696,10 +793,88 @@ class MediaHubThemeIntegrationTest {
             composeTestRule.onNodeWithTag("radio_save_favorite_button").assertIsDisplayed()
             composeTestRule.onNodeWithTag("radio_aps_scan_button").assertIsDisplayed()
 
+            val usbTracks = listOf(
+                com.example.model.UsbTrackItem(
+                    99L,
+                    "/usb/Music/one.mp3",
+                    "one.mp3",
+                    "/usb/Music",
+                    "USB test song",
+                    "Artist",
+                    "Album"
+                )
+            )
+            val usbActions = mutableListOf<String>()
+            renderMediaHub(
+                settings = settings,
+                viewportHeight = 240.dp,
+                usbQueueActions = usbActions,
+                mediaStateOverride = MediaState(
+                    activeSource = MediaSourceType.RADIO,
+                    isPlaying = true,
+                    title = "Radio title must stay outside USB",
+                    usbMounted = true,
+                    usbLocalLibraryReady = true,
+                    usbLocalTracks = usbTracks,
+                    updatedAtMs = 3L
+                )
+            )
+            composeTestRule.waitForIdle()
             composeTestRule.onNodeWithTag("media_tab_usb").performClick()
             composeTestRule.waitForIdle()
             composeTestRule.onNodeWithTag("usb_file_browser_panel").assertIsDisplayed()
             composeTestRule.onNodeWithTag("usb_player_panel").assertIsDisplayed()
+
+            val usbViewport = composeTestRule.onNodeWithTag("media_hub_test_viewport")
+                .fetchSemanticsNode().boundsInRoot
+            val usbContent = composeTestRule.onNodeWithTag("media_content_viewport")
+                .fetchSemanticsNode().boundsInRoot
+            val browser = composeTestRule.onNodeWithTag("usb_file_browser_panel")
+                .fetchSemanticsNode().boundsInRoot
+            val player = composeTestRule.onNodeWithTag("usb_player_panel")
+                .fetchSemanticsNode().boundsInRoot
+
+            fun assertUsbControlInside(tag: String, panel: androidx.compose.ui.geometry.Rect) {
+                val bounds = composeTestRule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+                assertTrue(
+                    "$tag must remain inside its USB card and the alert-compressed viewport for $palette: $bounds",
+                    bounds.width > 0f && bounds.height > 0f &&
+                        bounds.left >= panel.left - 1f && bounds.right <= panel.right + 1f &&
+                        bounds.top >= panel.top - 1f && bounds.bottom <= panel.bottom + 1f &&
+                        bounds.left >= usbContent.left - 1f && bounds.right <= usbContent.right + 1f &&
+                        bounds.top >= usbContent.top - 1f && bounds.bottom <= usbContent.bottom + 1f &&
+                        bounds.bottom <= usbViewport.bottom + 1f
+                )
+            }
+
+            listOf(
+                "usb_search_field",
+                "usb_folder_filters",
+                "usb_folder_actions",
+                "usb_refresh_library_button",
+                "usb_track_list",
+                "usb_play_all_button"
+            ).forEach { assertUsbControlInside(it, browser) }
+            listOf(
+                "usb_open_factory_button",
+                "usb_queue_mode",
+                "usb_track_summary",
+                "usb_play_pause_button"
+            ).forEach { assertUsbControlInside(it, player) }
+
+            composeTestRule.onNodeWithTag("usb_refresh_library_button").assertIsEnabled()
+            composeTestRule.onNodeWithTag("usb_folder_1").performClick()
+            composeTestRule.waitForIdle()
+            composeTestRule.onNodeWithTag("usb_play_folder_button").assertIsEnabled()
+            assertUsbControlInside("usb_play_folder_button", browser)
+            composeTestRule.onNodeWithTag("usb_play_folder_button").performClick()
+            composeTestRule.onNodeWithTag("usb_play_all_button").assertIsEnabled().performClick()
+            composeTestRule.onNodeWithTag("usb_play_pause_button").assertIsNotEnabled()
+            assertEquals(
+                "Compact USB actions remain callable without routing transport to Radio",
+                listOf("folder:/usb/Music", "all"),
+                usbActions
+            )
             assertTrue(
                 "The redundant USB AUDIO subheading must be removed for $palette",
                 composeTestRule.onAllNodesWithText("USB AUDIO").fetchSemanticsNodes().isEmpty()

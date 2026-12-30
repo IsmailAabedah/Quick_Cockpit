@@ -984,11 +984,12 @@ class VehicleLogicAndMcuTest {
         val diag = DiagnosticCenter()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val logic = LogicRepository(diag, scope, Dispatchers.Unconfined)
+        installFakeLogicSourceBinder(logic)
         val mcu = McuRepository(diag, scope, Dispatchers.Unconfined)
         val sys = SystemStateRepository(ctx, diag, scope)
         val usb = UsbMediaRepository(ctx, diag, scope, Dispatchers.Unconfined, listOf(usbRoot.absolutePath))
         val bt = BluetoothRepository(ctx, logic, diag, scope, Dispatchers.Unconfined)
-        val radio = RadioRepository(mcu, logic, diag, scope)
+        val radio = RadioRepository(TestRadioMcuPort(), logic, diag, scope)
         val coordinator = MediaSourceCoordinator(logic, mcu, sys, usb, bt, radio, scope, ctx, Dispatchers.Unconfined)
 
         val tracks = listOf(
@@ -1106,8 +1107,10 @@ class VehicleLogicAndMcuTest {
         // The single-drive queue and target metadata are valid, but the factory mode is private
         // and may be RANDOM. Reject before SET_SOURCE or speculative NEXT/PREV commands.
         txLog.clear()
-        coordinator.selectUsbTrack(tracks[4])
-        kotlinx.coroutines.delay(350L)
+        assertFalse(
+            "Unknown factory play mode must reject an unverified track traversal",
+            withTimeout(3_000L) { coordinator.selectUsbTrackAndAwait(tracks[4]) }
+        )
         assertEquals(0, currentIndex)
         assertEquals("Track Zero", usb.state.value.title)
         assertFalse(txLog.contains(UsbMediaRepository.TX_SET_MUSIC_SOURCE))
@@ -1128,10 +1131,11 @@ class VehicleLogicAndMcuTest {
         assertTrue(txLog.contains(UsbMediaRepository.TX_PLAY))
 
         // Explicit user pause MUST NOT be overridden on resume
-        usb.pause()
-        withTimeout(2_000L) {
-            while (playing) delay(10L)
-        }
+        assertTrue(
+            "The factory service must confirm an explicit user Pause before it is recorded",
+            usb.pauseByUserAndAwait()
+        )
+        assertFalse("The confirmed factory Pause must stop playback", playing)
         assertTrue("An explicit Pause must remain recorded as user intent", usb.userExplicitlyPaused)
 
         // A stale Binder snapshot may still report the pre-pause state. It must not clear
@@ -1159,16 +1163,17 @@ class VehicleLogicAndMcuTest {
         assertFalse("Resume recovery must not issue PLAY after an explicit user pause", txLog.contains(UsbMediaRepository.TX_PLAY))
 
         // Preserving RADIO source across leave -> idle/NONE -> return
-        coordinator.selectSource(MediaSourceType.RADIO)
-        logic.handleEvent("onSourceChanged", "0", "1")
-        kotlinx.coroutines.delay(60L)
+        assertTrue(coordinator.selectSourceAndAwait(MediaSourceType.RADIO))
+        withTimeout(3_000L) {
+            while (coordinator.mediaState.value.activeSource != MediaSourceType.RADIO) delay(20L)
+        }
         coordinator.onLauncherPaused()
         logic.handleEvent("onSourceChanged", "4096", "0")
         coordinator.refreshOnResume()
-        kotlinx.coroutines.delay(120L)
-        assertEquals(MediaSourceType.RADIO, coordinator.mediaState.value.activeSource)
-
-        coordinator.stop()
+        withTimeout(3_000L) {
+            while (coordinator.mediaState.value.activeSource != MediaSourceType.RADIO) delay(20L)
+        }
+        coordinator.stopAndAwait()
         FakeZhonghongMediaProvider.tracks = emptyList()
         storageParent.deleteRecursively()
         Shadows.shadowOf(Looper.getMainLooper()).idle()

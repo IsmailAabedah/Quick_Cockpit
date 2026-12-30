@@ -1007,3 +1007,162 @@ Compose text-field values and the `EditableText` semantics property expose the l
 - PR #251 was squash-merged after its exact head passed, producing code merge commit `fc1a2753365e840bfd613431bff1c67d96cb9727`. Verify that `main` points to the returned merge SHA before recording the merge as complete.
 - Post-merge workflow #1373 successfully detected that the merged PR head already passed the full gate. Its validation-detection job succeeded and the duplicate APK build job was skipped. This is intentional: do not launch another full APK build simply because a push to `main` occurred after a successfully validated PR merge.
 - The CI result proves build, automated tests and Lint only. It does not prove Neshan or Balad expose a searchable Accessibility node tree, render result lists, or return offline POIs on the physical Android 7.1.2 head unit. Record that hardware test as not performed until it is actually run.
+
+
+## 2026-12-27 — Independent USB file index and exclusive local playback
+
+- Do not use the OEM music provider as the only source of playable files. Scan the mounted removable-volume filesystem independently, then enrich matching canonical file paths with OEM ID3/provider metadata when available. A provider omission must not make a readable audio file disappear from the local playlist.
+- During recursive USB scanning, canonicalize every child, require it to remain beneath the canonical mount root, track visited canonical directories, and check coroutine cancellation while walking. This prevents symlink escapes, cycles and stale results from a volume detached during scanning.
+- Keep the factory library and local library in separate MediaState fields. Replacing the OEM track list globally can break legacy queue identity and existing factory controls.
+- Logic source 15 is not an idle recovery target. Do not run old factory USB auto-resume logic while the local owner is active, and never equate the source number alone with Quick Cockpit ownership.
+- Monitor ownership while preparing as well as playing. If a competing factory player resumes, pause the local engine first, then quiesce the factory player; do not leave both audio streams active while waiting for a factory PAUSE.
+- Explicit Bluetooth transport commands must wait for local USB stop and audio-focus release before acquiring or controlling Bluetooth. A source-switch wrapper alone is insufficient if a separate BT button sends its transport command immediately after starting an asynchronous handoff.
+- Unit tests cover recursive multi-root indexing, duplicate basenames on distinct volumes, provider metadata enrichment, path confinement, source-15 recovery exclusion and the complete set of ownership predicates. They do not prove factory focus arbitration or steering-wheel hardware events on the physical head unit.
+
+
+## 2026-12-28 — USB queue modes, seeking and reverse-state polling
+
+- Query Logic's live isInBackState getter for local USB arbitration. Do not rely on an old event timestamp or interpret an unknown back-state as safe.
+- The numeric source 15 is not an ownership token. Roll back a failed source transition only when the local request was accepted and the known previous source was different; once playback was established, release only while source-scoped focus remains true.
+- Queue progression is explicit: Order stops at the last item, Repeat All wraps, Repeat One restarts the current item, and Shuffle never immediately chooses the current item. A completed item in Order mode must rewind before a later Play command.
+- Commit seek only when local ownership is revalidated; the visual scrub state must not mutate playback on every drag frame.
+
+
+- Logic source 15 may already be occupied by another third-party player. When the local controller is not already active, require a known previous source other than 15 before issuing the source-15 request; the source ID and hasFocusById(15) alone cannot distinguish our ownership from an existing third-party owner.
+- Pause competing Radio/BT/external audio after file and factory-pause preflight but before requesting source 15, not after focus acquisition; otherwise an old source may continue audibly during the ownership negotiation.
+- For Kotlin character comparisons of Windows-style path separators, the character literal must contain exactly one escaped backslash; extra escaping in the generated file is an illegal Kotlin escape and is caught by compileDebugKotlin.
+
+
+## 2026-12-28 — Factory USB auto-start and isolated local playback
+
+- ZhongHong can auto-open its USB screen and start audio after `ACTION_MEDIA_MOUNTED`. Returning MainActivity is not sufficient: while the USB insertion-return window is active, issue an immediate factory AIDL PAUSE on IO, reissue it if delayed focus callbacks restart playback, and confirm a stable stopped state. Continue polling through the insertion window because factory auto-start may be delayed. Recheck the insertion policy during every poll so an intentional external launch cancels suppression. The explicit factory USB shortcut must clear the user-pause override before launch.
+- The local filesystem scan is authoritative for selectable paths. Factory provider entries may enrich metadata but cannot be presented as locally playable when local permission/path validation is unavailable. Play All and Play Folder await a fresh index; folder selection includes descendants and the UI exposes ancestor folders.
+- USB page transport controls are disabled until a verified local source-15 session exists and call only local-player actions. Never present Radio metadata as local USB metadata. Expose the local queue for preview and selection.
+- Preserve desired playback state through MediaPlayer preparation and transient AudioFocus changes. User Pause during preparation must prevent onPrepared from starting. Avoid repeating full factory PAUSE stability waits on every track inside an already-verified local session. Decode errors should skip within a bounded queue traversal while preserving the user's pause/play intent.
+- Regression tests cover recursive folder selection, prepared playback intent, local transport routing isolation, and the guard's default insertion window / cancellation behavior. Physical testing is still required for exact OEM autoplay/focus timing and audible source exclusivity.
+
+
+## 2026-12-28 — Preserve source-transition and audio-focus callback ordering
+
+- A source-transition mutex does not serialize a hardware operation launched asynchronously and returned immediately. Source selection, factory USB play/pause/track selection, radio playback, A2DP acquisition and Bluetooth serial transport need suspendable completion paths when called from a shared transition.
+- Activity-resume recovery is a source transition too. It must use the same gate as local USB acquisition; checking local ownership before the gate is not atomic exclusion.
+- Android audio-focus callbacks should be delivered through one FIFO consumer. Independent launches on a multi-threaded dispatcher can let GAIN overtake an earlier transient LOSS.
+- Regression coverage should preserve FIFO focus events and hold the gate until awaited outgoing-source commands complete. Command acknowledgements do not prove physical OEM focus arbitration.
+
+- Keep coroutine-test utilities compatible with the version already pinned by the project. When a new test only needs deterministic FIFO delivery, use an available dispatcher such as `Dispatchers.Unconfined` rather than adding or assuming a newer test API.
+- A serialized focus-event consumer must isolate a failed callback and continue processing later events, while rethrowing `CancellationException` so normal scope shutdown still works.
+- When leaving the Bluetooth music source, use the owner repository's allow-listed PAUSE command and wait for its serial write before dispatching the new source; a generic Android media key alone is not an equivalent acknowledgement.
+
+
+- Do not block a Logic source transition merely because Bluetooth playback is reported active when the direct serial-control capability has not been confirmed. Await the owner PAUSE only when its capability probe passed; the acknowledged Logic source change is still the authoritative routing handoff.
+- Activity-resume recovery should issue the factory USB source command once. Pass the confirmed selection into the common auto-resume path rather than repeating the same Binder command.
+
+
+## 2026-12-28 — Source confirmation and teardown must cover every owner
+
+- Roll back Logic source 15 only when this operation introduced it, a fresh read still reports 15, and Logic confirms focus for 15. Complete `releaseSourceIdSync(15)` before another source request; do not queue asynchronous rollback.
+- A Binder/MCU command acknowledgement is not playback confirmation. Factory USB PLAY/PAUSE and MCU Radio PLAYSTATE require fresh stable readback. Source-transition pause must preserve explicit user-pause intent and resume timestamps.
+- When local USB is about to claim source 15 from an active Bluetooth Logic source, unknown playback state is not proof of silence. Require a known stopped state or a confirmed allow-listed PAUSE.
+- Recursive USB library scans carry a source-intent generation; a newer user selection invalidates the scan before it can reserve source 15.
+- Route all Bluetooth music actions, including mute and route tests, through `MediaSourceCoordinator`; no UI or Logic media callback may trigger A2DP outside the shared gate.
+- Teardown order is local MediaPlayer stop, source/focus release, OEM listener unregister, then service unbind.
+- Integration tests crossing BT/Radio boundaries model the OEM Logic callback and RadioInfo readback and await completion; fixed 120ms sleeps are invalid for a 3-second A2DP handshake.
+
+## 2026-12-28 — Keep the media coordinator API and awaited operations complete
+
+- CockpitViewModel consumes the public MediaSourceCoordinator API. Compare all app.mediaCoordinator call sites against public methods after each coordinator rewrite; keep small USB navigation-folder/session delegates and a coordinator-level regression test.
+- Factory track selection must return whether the requested item and playback state were actually confirmed. Re-check source-intent and USB browser-session generations during long NEXT/PREV traversals.
+- A factory PAUSE used for source handoff is not an explicit user Pause. Preserve the prior explicit-pause flag and resume timestamps; only the USB insertion autoplay guard commits explicit pause, and only after stable fresh stopped readback.
+- Bluetooth serial commands require a fresh live Logic source-3 read after A2DP acquisition. Never substitute a cached snapshot for a failed final live read. Once a serial write is queued under the shared source gate, wait for completion before releasing that gate, even if the initiating coroutine is cancelled.
+- Activity-resume recovery is delayed source work. Carry its intent generation through both recovery passes so a newer explicit source request invalidates stale auto-resume.
+- MediaPlayer teardown is resource cleanup, not best-effort UI work. Complete release and file-descriptor closure in a non-cancellable player-thread section before releasing source ownership and focus.
+
+
+- Bluetooth-to-local-USB takeover is stricter than a normal Logic source handoff: a successful serial PAUSE write only produces an assumed UI state. Require a new MediaSession or vendor-broadcast PAUSED/STOPPED observation after the write, within the freshness window; never accept COMMAND_ASSUMED, stale pre-command state, AudioManager-only fallback, or a still-playing state.
+
+
+- A Compose-only MediaHub test must not depend on the OEM A2DP broadcast or a live Logic service. Install the test Logic Binder, seed the already-acquired Bluetooth source, and restore the prior binder/source in a nested finally block so cleanup runs even when UI assertions fail.
+- CI unit-test timeout must allow the complete Robolectric/Compose suite on a cold hosted runner to finish. Keep a finite timeout, but set it based on observed runtime rather than cutting the test task off before the report is complete.
+
+## 2026-12-28 — Keep policy assertions aligned with their owning contract
+
+- Keep Bluetooth-to-local-USB handoff predicate assertions in `UsbLocalPlaybackPolicyTest`, where the current two-input policy contract is exercised. Do not retain stale copies in the unrelated transition-gate test after the policy API changes.
+- When a policy signature changes, update or remove every old call site. Do not expand production APIs solely to satisfy obsolete test arguments; verify that the policy-owner tests still cover the intended states.
+
+## 2026-12-28 — Bound and isolate source-transition integration tests
+
+- A Robolectric test that exercises Bluetooth, Radio and USB source selection must put the complete coordinator lifecycle in `try/finally`; always stop the coordinator and cancel its scope even when an assertion fails.
+- Bound each awaited source selection and teardown separately. A fake A2DP broadcast alone does not prove Logic source 3 was read back; log the fake Binder acknowledgement and report which individual transition exceeded its limit instead of letting the full Gradle step expire.
+- A Compose test that only verifies the active Bluetooth UI must seed the Logic source and wait for the rendered state. It must not call the real coordinator source-selection API and accidentally turn a presentation test into a second asynchronous hardware transition.
+- Keep the Compose clock frozen while the dashboard's infinite media-cover animation is composed; wait for the finite source transition independently from the UI's other assertions.
+
+- A Compose integration test that calls `CockpitViewModel.updateSettings()` must wait for the relevant `settings` StateFlow value as well as the unrelated UI/source state before asserting the saved preference. Compose idleness alone does not await a ViewModel coroutine running on IO/DataStore; `runOnUiThread` returns `Unit`, so use observable StateFlow readback rather than trying to capture its lambda's `Job`.
+
+
+## 2026-12-28 — Keep factory USB confirmation and its tests on one monotonic timeline
+
+- A coroutine loop paced by `delay()` must measure elapsed time with a monotonic JVM clock such as `System.nanoTime()`; Robolectric's shadow `SystemClock.elapsedRealtime()` does not necessarily advance with DefaultExecutor delays. Do not hide this mismatch by extending the timeout or weakening stable-state confirmation.
+- Integration tests must await source-gated operations before issuing another command. Never combine a fire-and-forget USB track selection with a fixed sleep and then issue PAUSE; expose/use the coordinator's suspend-and-await path so the source gate and Binder command mutex are known to be released.
+- Compose tests for an already-acquired Bluetooth presentation must seed Logic source 3 and use `selectSourceAndAwait(BLUETOOTH_MUSIC, triggerBtAcquire = false)`; do not ask Robolectric to reproduce the factory A2DP broadcast. Restore the previous settings and Logic Binder/source in `finally`.
+- Test explicit Pause through `pauseByUserAndAwait()` when the assertion depends on confirmed factory stopped readback. A fire-and-forget `pause()` is intentionally asynchronous and must not be treated as a completion signal.
+
+
+## 2026-12-28 — Compose fixture state must be seeded on the consumer dispatcher
+
+- A repository StateFlow mutation made from the Robolectric test worker is not proof that a UI-scoped collector has consumed the new value. For application repositories using `Dispatchers.Main.immediate`, seed test-only Logic events on the Android main/UI thread, force a value change rather than reassigning the current source, then wait until both the repository and consuming ViewModel reflect the intermediate and final states.
+- `AndroidComposeTestRule.runOnUiThread` is a synchronization helper that returns `Unit`; do not attempt to capture a `Job` from inside its lambda. After dispatching a ViewModel write, wait for the authoritative settings and media `StateFlow` values and the relevant rendered node. A Compose frame or helper return is not proof that DataStore publication has completed.
+- UI presentation tests must not invoke source-selection transitions merely to manufacture presentation state. Seed the source snapshot directly, disable hardware/A2DP dependencies, and preserve/restore both source and third-source state plus the fake Binder even if assertions or settings restoration fail.
+- On timeout, include the actual Logic source, third-source, ViewModel raw/active source, settings values, and route in the assertion so the next report identifies the unsatisfied condition instead of only returning a generic ComposeTimeoutException.
+
+
+## 2026-12-28 — Wait for observable Compose state, not a UI-dispatch helper return
+
+- `AndroidComposeTestRule.runOnUiThread` executes a block on the activity thread and returns `Unit`; the block's return value is not forwarded. Dispatch ViewModel mutations through it, then wait for the authoritative StateFlow values and semantics nodes that prove the requested settings/source reached the UI.
+- For layout updates, verify the selected `LauncherSettings.layout` plus the rendered card node. For restoration, verify the complete previous settings snapshot. Do not assert completion of a coroutine handle that the Compose helper does not return.
+
+
+## 2026-12-28 — Do not re-emit an unchanged Logic source in Compose tests
+
+- `MutableStateFlow` suppresses equal values. A fixture that writes source 3 while the shared application Logic state is already 3 has not created an event and must not expect `MediaSourceCoordinator` to republish a stale media snapshot.
+- Never mutate the application-wide Logic source in a UI test unless the test owns and restores that state. Static Settings-page tests must not change media source as an unrelated precondition.
+- For source-presentation tests, install the fake Binder on the main thread, move to a neutral Logic source that differs from the current value, wait until `MediaState.rawLogicSourceId` and the third-source snapshot confirm that edge, then move to Bluetooth source 3 and wait for `MediaState.activeSource`. This tests the real StateFlow/Coordinator/ViewModel pipeline without a hardware A2DP operation.
+- Each intermediate source transition must be observed before issuing the next one. Sending neutral and target values back-to-back can be conflated by StateFlow and does not prove that the consumer saw the neutral edge.
+
+
+## 2026-12-28 — Bound Compose tests around active MediaCard animation
+
+- A full-screen Dashboard can keep an intentional infinite MediaCard cover transition composed while the current route/settings are being tested. Calling `ComposeTestRule.waitForIdle()` from such a test can wait forever; a larger Gradle timeout only hides the non-terminating synchronization.
+- In tests that keep the real MainActivity Dashboard composed, freeze `mainClock.autoAdvance` before the first idle wait, advance finite animation windows explicitly, and briefly drain the Android main looper. Inside `waitUntil`, advance a Compose frame before reading StateFlow/semantics state.
+- Give the affected integration test a finite JUnit timeout as a final diagnostic guard, but keep the actual state and node assertions as the success condition.
+
+## 2026-12-28 — Bind AndroidViewModel factories to the owning Activity Application
+- AndroidX's default `SavedStateViewModelFactory` delegates `AndroidViewModel` creation to `AndroidViewModelFactory.getInstance(application)`, which is documented as a process-wide singleton. In Robolectric suites that create multiple Application instances in one test process, an Activity can receive a ViewModel constructed with an earlier Activity's Application and its stale repository graph.
+- When an Activity's AndroidViewModel constructor requires only `Application` and does not use `SavedStateHandle`, override `defaultViewModelProviderFactory` with a per-Activity `ViewModelProvider.AndroidViewModelFactory(application)`. Keep it lazy until the Activity is attached. This keeps both `by viewModels()` and direct `ViewModelProvider(activity)` callers on the same Application.
+- Add a regression assertion that `viewModel.getApplication() === activity.application`, and assert the ViewModel's app-scoped StateFlow is the exact StateFlow from that Application's repository/coordinator. Do not compensate by fetching repositories from whichever Application a stale ViewModel happens to hold.
+- Verified incident on PR #254: #1397 proved the coordinator published Logic source -1 while the ViewModel still read 4096; #1399 proved Activity and ViewModel Application identity differed; #1400 showed the two targeted MediaHub/MediaCard tests passing after the fixture used the ViewModel-owned graph, while two other direct-ViewModelProvider tests still failed. The permanent Activity factory correction covers all consumers rather than special-casing individual tests.
+- This is an AndroidViewModel dependency-graph isolation issue in the Robolectric test process, not a vehicle-source routing, Bluetooth, OEM USB, CAN or physical head-unit failure.
+
+
+## 2026-12-28 — Use monotonic clocks for media ownership and confirmation windows
+- Any elapsed-time timeout or stability window that suspends with `delay()` must use a monotonic source such as `System.nanoTime()`; never use `System.currentTimeMillis()`, which can jump after wall-clock/NTP changes.
+- Apply this to both sides of the local USB takeover: OEM factory-player PAUSE must remain freshly observed as stopped for its full stability interval, and Logic source 15/focus/factory-stop agreement must remain continuously valid for the complete ownership interval. Reset the stability start whenever a fresh observation contradicts the required state.
+- Keep wall-clock timestamps only for user-facing dates, persisted event times or diagnostics—not for measuring elapsed durations. Keep the OEM command/readback sequence and fail-closed checks unchanged.
+- Regression coverage should exercise a non-zero minimum-observation and stable-stop interval, not only the zero-duration fast path.
+
+
+## 2026-12-28 — Local USB playback must wait for OEM readiness and repeat a restarted PAUSE
+
+- The filesystem-backed USB library is intentionally independent of the ZhongHong USB Music AIDL. The directory scan can publish rows before the asynchronous service connection has supplied the factory Binder. A visible song row is therefore not proof that the factory player can be queried or safely quiesced. Before local takeover, wait for both a live Binder and a currently mounted readable root, with a bounded timeout and a distinct readiness error.
+- The factory player may restart from its own focus callback after a one-shot PAUSE. For an explicit local-player takeover, reissue PAUSE at a bounded interval while fresh isPlaying reads remain true; proceed only after a stable false observation. If the Binder read-back is unknown, the transaction is rejected, or the player never remains stopped, stop the takeover and never launch two players.
+- Do not map all local USB acquisition failures to one generic message. Preserve separate states for OEM Binder unavailable, volume unavailable, factory player not confirmed stopped, Logic service/source ownership, Bluetooth/Radio handoff and Android audio focus. This lets a physical-device report identify the failing gate without exposing raw technical exceptions to the driver.
+- A source-15 request can fail after the request was sent but before Logic reports the expected focus. If this transaction moved a known previous source to 15, synchronously roll back while 15 is still current; requiring focus to be true before compensating can strand this app's failed reservation and block every later attempt. After a confirmed local session, release the app-owned source-15 reservation synchronously on teardown if source 15 is still current.
+- Regression coverage must model the factory focus-callback restart, missing Binder observations, failed Logic focus after reservation, Bluetooth/Radio handoff, reverse/call interruption, USB eject during preparation, process resume and ordered shutdown. Robolectric validates code contracts but cannot replace API 25 head-unit checks for the proprietary Binder/Logic behavior.
+
+
+- A factory focus-resume can occur after the initial stable PAUSE has completed, because acquiring Logic source 15 may itself trigger an OEM source/focus callback. During the subsequent 1.2-second ownership stability window, fresh OEM playing observations must trigger another bounded PAUSE/re-read cycle while source 15 remains selected. If Logic has moved away from 15, abort local acquisition and never send PAUSE to the newly selected source.
+
+- A current `isPlaying=false` sample is not a stable stop. The factory MediaCtrlManager can deliver a delayed focus-resume callback after a PAUSE; every takeover/track-replacement/handoff pause must issue PAUSE and observe the full requested stopped window, reissuing PAUSE on a restart.
+- During orderly teardown keep the local Android focus request until the OEM USB pause and Logic source cleanup are complete. Abandoning Android focus first can deliver focus gain to the factory player while source 15 is still current, creating an audible overlap. When focus has already been lost, do not release active source 15; leave the lease fail-closed.
+- `releaseSourceIdSync` only proves the active source is no longer 15; it does not prove it is the intended target. Re-read target source ID and `hasFocusById(target)` immediately before release, then read the destination back afterward. Vendor UI/source changes are outside the app's transition mutex and can race a handoff.
+
+- Scope the strict focus/reverse interlock to local source-15 ownership and handoff. Adding a new source-scoped focus wait to ordinary Radio/USB/BT selection breaks factory route compatibility and can time out valid Bluetooth selection when the stock route ID is acknowledged before/without that app-scoped focus probe. Preserve the existing source-ID contract outside the local-USB lease; verify destination focus only before removing source 15.

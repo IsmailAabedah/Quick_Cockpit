@@ -57,6 +57,7 @@ import com.example.ui.screens.selectDashboardAlert
 import com.example.ui.strings.LocalizedStrings
 import com.example.vehicle.SimulationPreset
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertSame
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -64,6 +65,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows
 import org.robolectric.annotation.Config
+import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "land-hdpi-952x600")
@@ -535,6 +537,7 @@ class CockpitUiRedesignTest {
     fun tpmsWarningDoesNotOverlayVehiclePreviewAcrossAllThemes() {
         composeTestRule.waitForIdle()
         val vm = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
+        assertSame(composeTestRule.activity.application, vm.getApplication())
 
         // Ensure normal tire pressures
         composeTestRule.runOnUiThread {
@@ -593,10 +596,13 @@ class CockpitUiRedesignTest {
         composeTestRule.onNodeWithTag("media_source_usb_music").assertIsDisplayed()
     }
 
-    @Test
+    @Test(timeout = 30_000L)
     fun customHomeLayoutShowsOnlySelectedModulesOn952x600() {
-        composeTestRule.waitForIdle()
+        // MainActivity's active MediaCard can keep an infinite cover rotation composed.
+        // Freeze the Compose clock before synchronization and advance only finite UI frames.
+        pauseComposeClockForContinuousAnimations()
         val vm = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
+        assertSame(composeTestRule.activity.application, vm.getApplication())
         composeTestRule.runOnUiThread {
             vm.updateSettings {
                 it.copy(
@@ -607,11 +613,13 @@ class CockpitUiRedesignTest {
             }
         }
         composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            advanceComposeFrameAndIdleMainLooper()
             vm.settings.value.homeCustomLayoutEnabled &&
-                vm.settings.value.homeModuleOrder == "speed,vehicle,media,navigation"
+                vm.settings.value.homeModuleOrder == "speed,vehicle,media,navigation" &&
+                composeTestRule.onAllNodesWithTag("premium_home_module_grid")
+                    .fetchSemanticsNodes().isNotEmpty()
         }
-        composeTestRule.waitForIdle()
+        advanceComposeAnimationsAndWait()
 
         composeTestRule.onNodeWithTag("premium_home_module_grid").assertIsDisplayed()
         composeTestRule.onNodeWithTag("dashboard_speed_tile").assertIsDisplayed()
@@ -630,9 +638,11 @@ class CockpitUiRedesignTest {
             }
         }
         composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-            Shadows.shadowOf(Looper.getMainLooper()).idle()
-            !vm.settings.value.homeCustomLayoutEnabled
+            advanceComposeFrameAndIdleMainLooper()
+            !vm.settings.value.homeCustomLayoutEnabled &&
+                vm.settings.value.homeModuleOrder == "speed,vehicle,media,navigation,sensors,trip"
         }
+        advanceComposeAnimationsAndWait()
     }
 
     @Test
@@ -824,6 +834,30 @@ class CockpitUiRedesignTest {
         composeTestRule.onAllNodesWithTag("vehicle_tpms_history_card").assertCountEquals(0)
         composeTestRule.onAllNodesWithTag("vehicle_obd_card").assertCountEquals(0)
         composeTestRule.onAllNodesWithTag("vehicle_cvt_reference").assertCountEquals(0)
+    }
+
+    /**
+     * The real Dashboard contains an intentional infinite MediaCard transition. Robolectric
+     * Compose tests must never call waitForIdle() while that animation is active.
+     */
+    private fun idleMainLooperBriefly() {
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(1, TimeUnit.MILLISECONDS)
+    }
+
+    private fun advanceComposeFrameAndIdleMainLooper() {
+        composeTestRule.mainClock.advanceTimeBy(16L)
+        idleMainLooperBriefly()
+    }
+
+    private fun pauseComposeClockForContinuousAnimations() {
+        composeTestRule.mainClock.autoAdvance = false
+        composeTestRule.mainClock.advanceTimeBy(500L)
+        idleMainLooperBriefly()
+    }
+
+    private fun advanceComposeAnimationsAndWait(durationMillis: Long = 500L) {
+        composeTestRule.mainClock.advanceTimeBy(durationMillis)
+        idleMainLooperBriefly()
     }
 
 }

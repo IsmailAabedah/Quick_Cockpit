@@ -648,6 +648,30 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         app.mediaCoordinator.selectUsbTrack(track)
     }
 
+    fun selectUsbTrack(track: UsbTrackItem, visibleQueue: List<UsbTrackItem>) {
+        app.mediaCoordinator.selectUsbTrack(track, visibleQueue)
+    }
+
+    fun playAllUsbTracks() = app.mediaCoordinator.playAllUsbTracks()
+    fun playUsbFolder(folderPath: String) = app.mediaCoordinator.playUsbFolder(folderPath)
+    fun toggleUsbLocalPlayback() = app.mediaCoordinator.toggleUsbLocalPlayback()
+    fun openUsbPage(selectedFolderPath: String?) = app.mediaCoordinator.openUsbPage(selectedFolderPath)
+    fun resumeUsbLocalPlayback() = app.mediaCoordinator.resumeUsbLocalPlayback()
+    fun nextUsbLocalTrack() = app.mediaCoordinator.nextUsbLocalTrack()
+    fun previousUsbLocalTrack() = app.mediaCoordinator.previousUsbLocalTrack()
+
+    fun refreshUsbLibrary() {
+        app.mediaCoordinator.refreshUsbLibrary()
+    }
+
+    fun cycleUsbQueueMode() {
+        app.mediaCoordinator.cycleUsbQueueMode()
+    }
+
+    fun seekUsbPlayback(positionMs: Long) {
+        app.mediaCoordinator.seekUsbPlayback(positionMs)
+    }
+
     fun setUsbNavigationFolder(folderPath: String?) {
         app.mediaCoordinator.setUsbNavigationFolder(folderPath)
     }
@@ -685,15 +709,15 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     fun btStop() = app.mediaCoordinator.btStop()
     fun btNext() = app.mediaCoordinator.btNext()
     fun btPrev() = app.mediaCoordinator.btPrev()
-    fun toggleBtMute() = app.bluetoothRepository.toggleMute()
-    fun sendBtMusicCommand(command: BluetoothMusicCommand) = app.bluetoothRepository.sendMusicCommand(command)
+    fun toggleBtMute() = app.mediaCoordinator.btMute()
+    fun sendBtMusicCommand(command: BluetoothMusicCommand) = app.mediaCoordinator.sendBtMusicCommand(command)
     fun setStreamMusicVolume(level: Int) = app.bluetoothRepository.setStreamMusicVolume(level)
     fun adjustStreamMusicVolume(raise: Boolean) = app.bluetoothRepository.adjustStreamMusicVolume(raise)
 
     fun isBtRouteBAvailable(): Boolean = app.bluetoothRepository.isRouteBAvailable()
 
     fun testBtControlButton(keyCode: Int, route: BtControlRoute) {
-        app.bluetoothRepository.testBtControlRoute(keyCode, route)
+        app.mediaCoordinator.testBtControlRoute(keyCode)
     }
 
     fun adoptBtControlRoute(keyCode: Int, route: BtControlRoute) {
@@ -1351,21 +1375,15 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun openActiveFactoryMedia() {
-        val ok = when (mediaState.value.activeSource) {
-            MediaSourceType.RADIO -> app.appCatalogRepository.openFactoryRadio()
-            MediaSourceType.USB_MUSIC -> app.appCatalogRepository.openFactoryUsbMusic()
-            MediaSourceType.VIDEO -> app.appCatalogRepository.openFactoryVideo()
-            MediaSourceType.BLUETOOTH_MUSIC -> app.appCatalogRepository.openFactoryBtMusic()
-            MediaSourceType.AUX -> app.appCatalogRepository.openFactoryAux()
-            MediaSourceType.PHONE_LINK -> app.appCatalogRepository.launchEasyConnected(7)
-            MediaSourceType.BT_CALL -> app.appCatalogRepository.openFactoryBtDialer()
-            else -> {
-                navigateTo(CockpitRoute.MEDIA)
-                true
-            }
-        }
-        if (!ok) {
-            emitFeedback(LauncherFeedbackMessage.APP_LAUNCH_FAILED, LauncherFeedbackKind.ERROR)
+        when (mediaState.value.activeSource) {
+            MediaSourceType.RADIO -> openFactoryRadio()
+            MediaSourceType.USB_MUSIC -> openFactoryUsbMusic()
+            MediaSourceType.VIDEO -> openFactoryVideo()
+            MediaSourceType.BLUETOOTH_MUSIC -> openFactoryBtMusic()
+            MediaSourceType.AUX -> openFactoryAux()
+            MediaSourceType.PHONE_LINK -> launchOrToast { app.appCatalogRepository.launchEasyConnected(7) }
+            MediaSourceType.BT_CALL -> launchOrToast { app.appCatalogRepository.openFactoryBtDialer() }
+            else -> navigateTo(CockpitRoute.MEDIA)
         }
     }
 
@@ -1375,14 +1393,33 @@ class CockpitViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    fun openFactoryUsbMusic() = launchOrToast { app.appCatalogRepository.openFactoryUsbMusic() }
-    fun openFactoryRadio() = launchOrToast { app.appCatalogRepository.openFactoryRadio() }
+    private fun openFactoryMediaAfterUsbHandoff(
+        targetSource: MediaSourceType,
+        attempt: () -> Boolean
+    ) {
+        app.mediaCoordinator.runFactoryMediaAppAfterUsbHandoff(targetSource) {
+            launchOrToast(attempt)
+        }
+    }
+
+    fun openFactoryUsbMusic() = openFactoryMediaAfterUsbHandoff(MediaSourceType.USB_MUSIC) {
+        app.appCatalogRepository.openFactoryUsbMusic()
+    }
+    fun openFactoryRadio() = openFactoryMediaAfterUsbHandoff(MediaSourceType.RADIO) {
+        app.appCatalogRepository.openFactoryRadio()
+    }
     fun openFactoryBtDialer() = launchOrToast { app.appCatalogRepository.openFactoryBtDialer() }
-    fun openFactoryBtMusic() = launchOrToast { app.appCatalogRepository.openFactoryBtMusic() }
+    fun openFactoryBtMusic() = openFactoryMediaAfterUsbHandoff(MediaSourceType.BLUETOOTH_MUSIC) {
+        app.appCatalogRepository.openFactoryBtMusic()
+    }
     fun openFactoryBtSettings() = launchOrToast { app.appCatalogRepository.openFactoryBtSettings() }
-    fun openFactoryVideo() = launchOrToast { app.appCatalogRepository.openFactoryVideo() }
+    fun openFactoryVideo() = openFactoryMediaAfterUsbHandoff(MediaSourceType.VIDEO) {
+        app.appCatalogRepository.openFactoryVideo()
+    }
     fun openFactoryPicture() = launchOrToast { app.appCatalogRepository.openFactoryPicture() }
-    fun openFactoryAux() = launchOrToast { app.appCatalogRepository.openFactoryAux() }
+    fun openFactoryAux() = openFactoryMediaAfterUsbHandoff(MediaSourceType.AUX) {
+        app.appCatalogRepository.openFactoryAux()
+    }
     fun openFactoryCarSettings() = launchOrToast { app.appCatalogRepository.openFactoryCarSettings() }
     fun openFactorySoundSettings() = launchOrToast { app.appCatalogRepository.openFactorySoundSettings() }
     fun openFactoryEq() = launchOrToast { app.appCatalogRepository.openFactoryEqualizer() }

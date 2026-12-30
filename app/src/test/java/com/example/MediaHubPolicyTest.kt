@@ -187,17 +187,18 @@ class MediaHubPolicyTest {
         val tracks = listOf(
             UsbTrackItem(11L, "/usb/Rock/one.mp3", "one.mp3", "/usb/Rock", "One", "", ""),
             UsbTrackItem(12L, "/usb/Jazz/two.mp3", "two.mp3", "/usb/Jazz", "Two", "", ""),
-            UsbTrackItem(13L, "/usb/Rock/three.mp3", "three.mp3", "/usb/Rock", "Three", "", "")
+            UsbTrackItem(13L, "/usb/Rock/three.mp3", "three.mp3", "/usb/Rock", "Three", "", ""),
+            UsbTrackItem(14L, "/usb/Rock/Live/four.mp3", "four.mp3", "/usb/Rock/Live", "Four", "", "")
         )
 
         assertEquals(
-            listOf("/usb/Jazz", "/usb/Rock"),
+            listOf("/usb", "/usb/Jazz", "/usb/Rock", "/usb/Rock/Live"),
             buildUsbFolderOptions(tracks)
         )
         val rockTracks = filterUsbTracksByFolder(tracks, "/usb/Rock")
-        assertEquals(listOf(0, 2), rockTracks.map { it.index })
-        assertEquals(listOf(11L, 13L), rockTracks.map { it.track.id })
-        assertEquals(3, filterUsbTracksByFolder(tracks, null).size)
+        assertEquals(listOf(0, 2, 3), rockTracks.map { it.index })
+        assertEquals(listOf(11L, 13L, 14L), rockTracks.map { it.track.id })
+        assertEquals(4, filterUsbTracksByFolder(tracks, null).size)
     }
 
 

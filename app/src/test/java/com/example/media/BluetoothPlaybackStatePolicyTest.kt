@@ -15,6 +15,36 @@ import org.robolectric.annotation.Config
 class BluetoothPlaybackStatePolicyTest {
 
     @Test
+    fun authoritativeStopArrivingBeforeSerialWriteCompletionStillQualifiesForPauseHandoff() {
+        val revisionBeforePause = 40L
+        val callbackDuringSerialCompletion = 41L
+        assertTrue(BluetoothPlaybackStatePolicy.isFreshAuthoritativeStoppedObservation(
+            source = BluetoothPlaybackStatePolicy.SignalSource.MEDIA_SESSION,
+            playbackStateKnown = true,
+            playbackStateAssumed = false,
+            isPlaying = false,
+            observationAgeMs = 50L,
+            observationRevision = callbackDuringSerialCompletion,
+            revisionBeforePause = revisionBeforePause
+        ))
+        assertFalse(BluetoothPlaybackStatePolicy.isFreshAuthoritativeStoppedObservation(
+            source = BluetoothPlaybackStatePolicy.SignalSource.MEDIA_SESSION,
+            playbackStateKnown = true,
+            playbackStateAssumed = false,
+            isPlaying = false,
+            observationAgeMs = 50L,
+            observationRevision = callbackDuringSerialCompletion,
+            revisionBeforePause = callbackDuringSerialCompletion
+        ))
+    }
+
+    @Test
+    fun bluetoothSourceSelectionUsesIdempotentPlayCommandRatherThanToggle() {
+        assertEquals("AT#MS", BluetoothMusicCommand.PLAY.wireCommand)
+        assertEquals("AT#MA", BluetoothMusicCommand.TOGGLE_PLAY_PAUSE.wireCommand)
+    }
+
+    @Test
     fun mediaSessionTransitionsDistinguishPlayingPausedAndStopped() {
         assertEquals(true, BluetoothPlaybackStatePolicy.mediaSessionPlaying(PlaybackState.STATE_PLAYING))
         assertEquals(true, BluetoothPlaybackStatePolicy.mediaSessionPlaying(PlaybackState.STATE_FAST_FORWARDING))
@@ -88,6 +118,45 @@ class BluetoothPlaybackStatePolicyTest {
         assertTrue(BluetoothPlaybackStatePolicy.canUseAudioManagerFallback(
             BluetoothPlaybackStatePolicy.SignalSource.AUDIO_MANAGER, now, now
         ))
+    }
+
+    @Test
+    fun authoritativeStoppedObservationMustBeNewerThanPauseAndMustNotBeAssumed() {
+        fun confirmed(
+            kind: BluetoothPlaybackStatePolicy.SignalSource,
+            known: Boolean = true,
+            assumed: Boolean = false,
+            playing: Boolean = false,
+            ageMs: Long = 100L,
+            revision: Long = 8L,
+            before: Long = 7L
+        ) = BluetoothPlaybackStatePolicy.isFreshAuthoritativeStoppedObservation(
+            source = kind,
+            playbackStateKnown = known,
+            playbackStateAssumed = assumed,
+            isPlaying = playing,
+            observationAgeMs = ageMs,
+            observationRevision = revision,
+            revisionBeforePause = before
+        )
+
+        assertFalse(confirmed(BluetoothPlaybackStatePolicy.SignalSource.COMMAND_ASSUMED))
+        assertFalse(
+            confirmed(
+                BluetoothPlaybackStatePolicy.SignalSource.MEDIA_SESSION,
+                revision = 7L,
+                before = 7L
+            )
+        )
+        assertFalse(confirmed(BluetoothPlaybackStatePolicy.SignalSource.MEDIA_SESSION, playing = true))
+        assertFalse(confirmed(BluetoothPlaybackStatePolicy.SignalSource.MEDIA_SESSION, ageMs = 4_501L))
+        assertFalse(confirmed(BluetoothPlaybackStatePolicy.SignalSource.MEDIA_SESSION, ageMs = -1L))
+        assertFalse(confirmed(BluetoothPlaybackStatePolicy.SignalSource.AUDIO_MANAGER))
+        assertFalse(confirmed(BluetoothPlaybackStatePolicy.SignalSource.UNKNOWN))
+        assertFalse(confirmed(BluetoothPlaybackStatePolicy.SignalSource.VENDOR_BROADCAST, assumed = true))
+        assertFalse(confirmed(BluetoothPlaybackStatePolicy.SignalSource.MEDIA_SESSION, known = false))
+        assertTrue(confirmed(BluetoothPlaybackStatePolicy.SignalSource.MEDIA_SESSION))
+        assertTrue(confirmed(BluetoothPlaybackStatePolicy.SignalSource.VENDOR_BROADCAST))
     }
 
     @Test

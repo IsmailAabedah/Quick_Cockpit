@@ -100,9 +100,11 @@ class UsbMediaRepository(
 
     private var trackSeekJob: Job? = null
     private val commandMutex = Mutex()
+    @Volatile private var serviceBindRequested = false
     private val callbackStateLock = Any()
     private var serviceCallbackRevision = 0L
     @Volatile private var navigationFolderPath: String? = null
+    @Volatile private var navigationSessionRevision: Long = 0L
     @Volatile private var mountedStorageUuids: Map<String, String> = emptyMap()
 
     private val listener = object : Binder() {
@@ -248,6 +250,7 @@ class UsbMediaRepository(
                 connection,
                 Context.BIND_AUTO_CREATE
             )
+            serviceBindRequested = ok
             diagnostics.updateAdapter(
                 id = "usb_music",
                 name = "USB Music Service",
@@ -270,21 +273,63 @@ class UsbMediaRepository(
         refreshMountAndLibrary()
     }
 
+    /**
+     * Wait until both the OEM USB Binder and a readable mounted USB root are ready.
+     * The local library scans independently of the factory AIDL, so rows can appear before
+     * onServiceConnected() has supplied the factory Binder.
+     */
+    suspend fun awaitLocalPlaybackReady(timeoutMs: Long = 4_000L): Boolean {
+        val startedAtNanos = System.nanoTime()
+        val timeoutNanos = java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(timeoutMs.coerceAtLeast(0L))
+        var nextRefreshAtNanos = 0L
+        while (System.nanoTime() - startedAtNanos < timeoutNanos) {
+            val snapshot = _state.value
+            val service = binder?.takeIf { it.isBinderAlive }
+            val hasMountedRoot = snapshot.mountPaths.any { path ->
+                val root = File(path)
+                root.isDirectory && root.canRead()
+            }
+            if (snapshot.serviceBound && service != null && hasMountedRoot) return true
+            val nowNanos = System.nanoTime()
+            if (!hasMountedRoot && nowNanos >= nextRefreshAtNanos) {
+                refreshMountAndLibrary()
+                nextRefreshAtNanos = nowNanos + 500_000_000L
+            }
+            delay(100L)
+        }
+        val snapshot = _state.value
+        val serviceAlive = binder?.isBinderAlive == true
+        diagnostics.log(
+            "UsbMediaRepository",
+            "WARN",
+            "Local USB readiness timed out: serviceBound=${snapshot.serviceBound}, binderAlive=$serviceAlive, mountCount=${snapshot.mountPaths.size}"
+        )
+        return false
+    }
+
     fun stop() {
-        try {
-            context.unregisterReceiver(usbReceiver)
-        } catch (_: Throwable) {
+        scope.launch(ioDispatcher) { stopAndAwait() }
+    }
+
+    /** Wait for a pending factory track operation and unregister the listener before unbinding. */
+    suspend fun stopAndAwait() {
+        trackSeekJob?.cancel()
+        trackSeekJob?.join()
+        try { context.unregisterReceiver(usbReceiver) } catch (_: Throwable) { }
+        commandMutex.withLock {
+            val service = binder?.takeIf { it.isBinderAlive }
+            if (service != null && listenerRegistered) unregisterListener(service)
+            if (serviceBindRequested) {
+                try { context.unbindService(connection) } catch (_: Throwable) { }
+            }
+            serviceBindRequested = false
+            binder = null
+            listenerRegistered = false
+            synchronized(callbackStateLock) {
+                serviceCallbackRevision += 1L
+                _state.value = _state.value.copy(serviceBound = false, isPlaying = false)
+            }
         }
-        val b = binder
-        if (b != null && listenerRegistered) {
-            scope.launch(ioDispatcher) { commandMutex.withLock { unregisterListener(b) } }
-        }
-        try {
-            context.unbindService(connection)
-        } catch (_: Throwable) {
-        }
-        binder = null
-        listenerRegistered = false
     }
 
     fun clearStaleMetadata() {
@@ -336,15 +381,25 @@ class UsbMediaRepository(
         sendSimpleCommand(TX_PAUSE)
     }
 
+    /** Clears the insertion-time pause intent for an explicit factory-player shortcut. */
+    fun markUserRequestedFactoryPlayback() {
+        userExplicitlyPaused = false
+        lastServicePausedAtMs = 0L
+    }
+
     fun setNavigationFolder(folderPath: String?) {
         val nextPath = folderPath?.trim()?.replace('\\', '/')?.trimEnd('/')?.takeIf { it.isNotBlank() }
-        if (navigationFolderPath != nextPath) trackSeekJob?.cancel()
+        if (navigationFolderPath != nextPath) {
+            trackSeekJob?.cancel()
+            navigationSessionRevision += 1L
+        }
         navigationFolderPath = nextPath
     }
 
     /** Cancel a pending list selection when the USB browser/source session ends. */
     fun clearNavigationSession() {
         navigationFolderPath = null
+        navigationSessionRevision += 1L
         trackSeekJob?.cancel()
     }
     fun next() = navigate(forward = true)
@@ -365,85 +420,194 @@ class UsbMediaRepository(
     }
 
     fun setMusicSource() = sendSimpleCommand(TX_SET_MUSIC_SOURCE)
+    suspend fun setMusicSourceAndAwait(): Boolean = sendSimpleCommandAndAwait(TX_SET_MUSIC_SOURCE)
+    /** Explicit source selection starts factory USB only after fresh stable PLAY readback. */
+    suspend fun playAndAwait(): Boolean = commandMutex.withLock {
+        val service = binder?.takeIf { it.isBinderAlive } ?: return@withLock false
+        val oldUserPause = userExplicitlyPaused
+        val oldPlayAt = lastConfirmedPlayingAtMs
+        val oldPauseAt = lastServicePausedAtMs
+        if (!transactSimpleSync(service, TX_PLAY)) return@withLock false
+        val confirmed = awaitFactoryPlaybackStateLocked(service, true, stableForMs = 120L, timeoutMs = 1_800L)
+        if (confirmed) {
+            userExplicitlyPaused = false
+            lastConfirmedPlayingAtMs = System.currentTimeMillis()
+            lastServicePausedAtMs = 0L
+        } else {
+            userExplicitlyPaused = oldUserPause
+            lastConfirmedPlayingAtMs = oldPlayAt
+            lastServicePausedAtMs = oldPauseAt
+        }
+        confirmed
+    }
+
+    /** Source-transition pause preserves explicit user intent and resume timestamps. */
+    suspend fun pauseAndAwait(): Boolean = commandMutex.withLock {
+        val service = binder?.takeIf { it.isBinderAlive } ?: return@withLock false
+        val oldUserPause = userExplicitlyPaused
+        val oldPlayAt = lastConfirmedPlayingAtMs
+        val oldPauseAt = lastServicePausedAtMs
+        if (!transactSimpleSync(service, TX_PAUSE)) return@withLock false
+        val confirmed = awaitFactoryPlaybackStateLocked(
+            service, false, stableForMs = 300L, timeoutMs = 1_800L,
+            reissueCommand = TX_PAUSE, reissueIntervalMs = 300L
+        )
+        userExplicitlyPaused = oldUserPause
+        lastConfirmedPlayingAtMs = oldPlayAt
+        lastServicePausedAtMs = oldPauseAt
+        confirmed
+    }
+
+    /** Explicit user Pause is persisted only after the OEM player confirms that it has stopped. */
+    suspend fun pauseByUserAndAwait(): Boolean = commandMutex.withLock {
+        val service = binder?.takeIf { it.isBinderAlive } ?: return@withLock false
+        val oldUserPause = userExplicitlyPaused
+        val oldPlayAt = lastConfirmedPlayingAtMs
+        val oldPauseAt = lastServicePausedAtMs
+        if (!transactSimpleSync(service, TX_PAUSE)) return@withLock false
+        val confirmed = awaitFactoryPlaybackStateLocked(service, false, stableForMs = 200L, timeoutMs = 1_500L)
+        if (confirmed) {
+            userExplicitlyPaused = true
+            lastConfirmedPlayingAtMs = 0L
+            lastServicePausedAtMs = System.currentTimeMillis()
+        } else {
+            userExplicitlyPaused = oldUserPause
+            lastConfirmedPlayingAtMs = oldPlayAt
+            lastServicePausedAtMs = oldPauseAt
+        }
+        confirmed
+    }
+
+    suspend fun playPauseAndAwait(): Boolean = commandMutex.withLock {
+        val service = binder?.takeIf { it.isBinderAlive } ?: return@withLock false
+        val playing = transactBoolean(service, TX_IS_PLAYING) ?: return@withLock false
+        val targetPlaying = !playing
+        if (!transactSimpleSync(service, if (targetPlaying) TX_PLAY else TX_PAUSE)) return@withLock false
+        val confirmed = awaitFactoryPlaybackStateLocked(service, targetPlaying, stableForMs = 150L, timeoutMs = 1_500L)
+        if (confirmed) {
+            userExplicitlyPaused = !targetPlaying
+            if (targetPlaying) {
+                lastConfirmedPlayingAtMs = System.currentTimeMillis()
+                lastServicePausedAtMs = 0L
+            } else {
+                lastConfirmedPlayingAtMs = 0L
+                lastServicePausedAtMs = System.currentTimeMillis()
+            }
+        }
+        confirmed
+    }
+
+    suspend fun nextAndAwait(): Boolean = navigateAndAwait(TX_NEXT)
+    suspend fun previousAndAwait(): Boolean = navigateAndAwait(TX_PREV)
+
+    private suspend fun navigateAndAwait(command: Int): Boolean = commandMutex.withLock {
+        val service = binder?.takeIf { it.isBinderAlive } ?: return@withLock false
+        if (!transactSimpleSync(service, command)) return@withLock false
+        delay(150L)
+        queryCurrentSnapshotLocked(service)
+        true
+    }
 
     fun selectTrack(requestedTrack: UsbTrackItem, onEnsureUsbSource: () -> Unit = {}) {
         trackSeekJob?.cancel()
-        trackSeekJob = scope.launch(ioDispatcher) { commandMutex.withLock { selectTrackLocked(requestedTrack, onEnsureUsbSource) } }
+        val navigationRevision = navigationSessionRevision
+        trackSeekJob = scope.launch(ioDispatcher) {
+            commandMutex.withLock {
+                selectTrackLocked(
+                    requestedTrack,
+                    { onEnsureUsbSource(); true },
+                    shouldContinue = { navigationRevision == navigationSessionRevision }
+                )
+            }
+        }
     }
 
-    private suspend fun selectTrackLocked(requestedTrack: UsbTrackItem, onEnsureUsbSource: () -> Unit) {
-        val b = binder?.takeIf { it.isBinderAlive } ?: run {
-            diagnostics.log("UsbMediaRepository", "WARN", "Track selection skipped: service unavailable")
-            return
+    suspend fun selectTrackAndAwait(
+        requestedTrack: UsbTrackItem,
+        onEnsureUsbSource: suspend () -> Boolean = { true },
+        shouldContinue: () -> Boolean = { true }
+    ): Boolean {
+        trackSeekJob?.cancel()
+        val navigationRevision = navigationSessionRevision
+        return commandMutex.withLock {
+            selectTrackLocked(requestedTrack, onEnsureUsbSource) {
+                navigationRevision == navigationSessionRevision && shouldContinue()
+            }
         }
-
-        // Refresh before doing anything that changes the active source. A rejected tap must not
-        // pause another source, switch Logic to USB, or send speculative NEXT/PREV transactions.
+    }
+    private suspend fun selectTrackLocked(
+        requestedTrack: UsbTrackItem,
+        onEnsureUsbSource: suspend () -> Boolean,
+        shouldContinue: () -> Boolean
+    ): Boolean {
+        val service = binder?.takeIf { it.isBinderAlive } ?: run {
+            diagnostics.log("UsbMediaRepository", "WARN", "Track selection skipped: service unavailable")
+            return false
+        }
+        if (!shouldContinue()) return false
         refreshMountAndLibraryLocked()
-        // Read the factory's latest metadata before resolving the active disk and current index.
-        queryCurrentSnapshotLocked(b)
+        queryCurrentSnapshotLocked(service)
+        if (!shouldContinue() || binder !== service || !service.isBinderAlive) return false
+
         val snapshot = _state.value
         val activeMount = snapshot.activeQueueMountPath ?: run {
             diagnostics.log("UsbMediaRepository", "WARN", "Track selection rejected: active factory USB disk is unresolved")
-            return
+            return false
         }
         val expectedUuid = mountedStorageUuids[normalizeUsbTrackPath(activeMount)]
         val queue = buildUsbFactoryPlaylist(snapshot.tracks, activeMount, expectedUuid)
         if (queue.isEmpty()) {
             diagnostics.log("UsbMediaRepository", "WARN", "Track selection rejected: active factory disk playlist is empty")
-            return
+            return false
         }
-
         val targetIndex = resolveUsbTrackIdentityIndex(queue, requestedTrack) ?: run {
             diagnostics.log("UsbMediaRepository", "WARN", "Track selection rejected: tapped file is not on the active factory disk")
-            return
+            return false
         }
         val targetTrack = queue[targetIndex]
         val targetMatch = resolveUsbPlaybackTrackIndex(
             queue,
-            UsbPlaybackMetadata(
-                targetTrack.title.ifBlank { targetTrack.name },
-                targetTrack.artist,
-                targetTrack.album
-            )
+            UsbPlaybackMetadata(targetTrack.title.ifBlank { targetTrack.name }, targetTrack.artist, targetTrack.album)
         )
         if (targetMatch !is UsbTrackResolution.Match || targetMatch.index != targetIndex) {
             diagnostics.log("UsbMediaRepository", "WARN", "Track selection rejected: target metadata is not unique on the active factory disk")
-            return
+            return false
         }
-
-        // The factory persists play_mode in its private SharedPreferences and its exported USB
-        // AIDL does not expose that value. Do not infer it from provider order or from one NEXT.
-        val currentMetadata = UsbPlaybackMetadata(snapshot.title, snapshot.artist, snapshot.album)
         val plan = resolveUsbTrackSelectionPlan(
             orderedTracks = queue,
-            currentMetadata = currentMetadata,
+            currentMetadata = UsbPlaybackMetadata(snapshot.title, snapshot.artist, snapshot.album),
             targetIndex = targetIndex,
             playMode = UsbFactoryPlayMode.UNKNOWN
         )
 
-        when (plan) {
+        return when (plan) {
             UsbTrackSelectionPlan.AlreadyCurrent -> {
-                userExplicitlyPaused = false
-                onEnsureUsbSource()
-                if (!transactSimpleSync(b, TX_SET_MUSIC_SOURCE)) return
+                if (!shouldContinue() || !onEnsureUsbSource() || !shouldContinue()) {
+                    diagnostics.log("UsbMediaRepository", "WARN", "Track selection cancelled before source activation")
+                    return false
+                }
+                if (!transactSimpleSync(service, TX_SET_MUSIC_SOURCE)) return false
                 delay(120L)
-                queryCurrentSnapshotLocked(b)
+                if (!shouldContinue() || binder !== service || !service.isBinderAlive) return false
+                queryCurrentSnapshotLocked(service)
                 if (!isRequestedTrackPlaying(queue, targetIndex, _state.value)) {
                     diagnostics.log("UsbMediaRepository", "WARN", "Current USB file could not be re-confirmed after source activation")
-                    return
+                    return false
                 }
-                ensurePlaybackLocked(b)
+                if (!ensurePlaybackLocked(service, shouldContinue)) return false
                 diagnostics.log("UsbMediaRepository", "INFO", "The requested USB file is already current and was confirmed")
+                true
             }
 
             is UsbTrackSelectionPlan.Navigate -> {
-                userExplicitlyPaused = false
-                onEnsureUsbSource()
-                if (!transactSimpleSync(b, TX_SET_MUSIC_SOURCE)) return
+                if (!shouldContinue() || !onEnsureUsbSource() || !shouldContinue()) {
+                    diagnostics.log("UsbMediaRepository", "WARN", "Track selection cancelled before source activation")
+                    return false
+                }
+                if (!transactSimpleSync(service, TX_SET_MUSIC_SOURCE)) return false
                 delay(120L)
-                queryCurrentSnapshotLocked(b)
-
+                if (!shouldContinue() || binder !== service || !service.isBinderAlive) return false
+                queryCurrentSnapshotLocked(service)
                 val activatedIndex = when (
                     val current = resolveUsbPlaybackTrackIndex(
                         queue,
@@ -455,22 +619,21 @@ class UsbMediaRepository(
                 }
                 if (activatedIndex != plan.startIndex) {
                     diagnostics.log("UsbMediaRepository", "WARN", "Track selection aborted: current factory track changed during source activation")
-                    return
+                    return false
                 }
-
                 for (step in 1..plan.steps) {
-                    val expectedIndex = (
-                        plan.startIndex + if (plan.forward) step else -step + queue.size
-                    ) % queue.size
+                    if (!shouldContinue() || binder !== service || !service.isBinderAlive) return false
+                    val expectedIndex = (plan.startIndex + if (plan.forward) step else -step + queue.size) % queue.size
                     val before = playbackMetadataKey(
                         UsbPlaybackMetadata(_state.value.title, _state.value.artist, _state.value.album)
                     )
                     val tx = if (plan.forward) TX_NEXT else TX_PREV
-                    if (!transactSimpleSync(b, tx)) return
-                    val observed = awaitTrackChangeLocked(b, before) ?: run {
+                    if (!transactSimpleSync(service, tx)) return false
+                    val observed = awaitTrackChangeLocked(service, before) ?: run {
                         diagnostics.log("UsbMediaRepository", "WARN", "Track selection stopped: factory did not confirm the next track")
-                        return
+                        return false
                     }
+                    if (!shouldContinue()) return false
                     val observedIndex = when (
                         val current = resolveUsbPlaybackTrackIndex(
                             queue,
@@ -482,24 +645,26 @@ class UsbMediaRepository(
                     }
                     if (observedIndex != expectedIndex) {
                         diagnostics.log("UsbMediaRepository", "WARN", "Track selection stopped: factory traversal differs from the verified ordered queue")
-                        return
+                        return false
                     }
                 }
-
-                if (isRequestedTrackPlaying(queue, targetIndex, _state.value)) {
-                    ensurePlaybackLocked(b)
-                    diagnostics.log("UsbMediaRepository", "INFO", "Requested USB library item confirmed by ordered factory traversal")
-                } else {
+                if (!shouldContinue() || !isRequestedTrackPlaying(queue, targetIndex, _state.value)) {
                     diagnostics.log("UsbMediaRepository", "WARN", "Requested USB item was not confirmed after ordered traversal")
+                    return false
                 }
+                if (!ensurePlaybackLocked(service, shouldContinue)) return false
+                diagnostics.log("UsbMediaRepository", "INFO", "Requested USB library item confirmed by ordered factory traversal")
+                true
             }
 
             UsbTrackSelectionPlan.CurrentTrackUnresolved -> {
                 diagnostics.log("UsbMediaRepository", "WARN", "Track selection rejected: current factory track is missing or ambiguous")
+                false
             }
 
             UsbTrackSelectionPlan.PlayModeUnavailable -> {
                 diagnostics.log("UsbMediaRepository", "WARN", "Track selection rejected safely: factory play mode is not externally observable; NEXT/PREV traversal may be random")
+                false
             }
         }
     }
@@ -510,8 +675,31 @@ class UsbMediaRepository(
             UsbTrackResolution.NotFound, UsbTrackResolution.Ambiguous -> false
         }
 
-    private suspend fun ensurePlaybackLocked(b: IBinder) {
-        if (!_state.value.isPlaying && transactSimpleSync(b, TX_PLAY)) { delay(150L); queryCurrentSnapshotLocked(b) }
+    private suspend fun ensurePlaybackLocked(
+        service: IBinder,
+        shouldContinue: () -> Boolean
+    ): Boolean {
+        if (!shouldContinue() || binder !== service || !service.isBinderAlive) return false
+        val observedPlaying = transactBoolean(service, TX_IS_PLAYING) ?: return false
+        val confirmed = if (observedPlaying) {
+            queryCurrentSnapshotLocked(service)
+            true
+        } else {
+            if (!transactSimpleSync(service, TX_PLAY)) return false
+            awaitFactoryPlaybackStateLocked(
+                service,
+                wantPlaying = true,
+                stableForMs = 120L,
+                timeoutMs = 1_800L,
+                shouldContinue = shouldContinue
+            )
+        }
+        if (!confirmed || !shouldContinue()) return false
+        userExplicitlyPaused = false
+        lastConfirmedPlayingAtMs = System.currentTimeMillis()
+        lastServicePausedAtMs = 0L
+        queryCurrentSnapshotLocked(service)
+        return true
     }
     private suspend fun sendCommandAndRefreshLocked(b: IBinder, tx: Int) {
         // Capture before the command: factory metadata may change immediately after transact().
@@ -620,17 +808,158 @@ class UsbMediaRepository(
         }.getOrDefault(emptyMap())
     }
 
-    private fun sendSimpleCommand(txCode: Int) {
-        scope.launch(ioDispatcher) {
-            commandMutex.withLock {
-                val b = binder?.takeIf { it.isBinderAlive } ?: return@withLock
-                sendCommandAndRefreshLocked(b, txCode)
-            }
-        }
+    private fun sendSimpleCommand(txCode: Int) { scope.launch(ioDispatcher) { sendSimpleCommandAndAwait(txCode) } }
+    private suspend fun sendSimpleCommandAndAwait(txCode: Int): Boolean = commandMutex.withLock {
+        val service = binder?.takeIf { it.isBinderAlive } ?: return@withLock false
+        if (!transactSimpleSync(service, txCode)) return@withLock false
+        delay(150L)
+        queryCurrentSnapshotLocked(service)
+        true
     }
     fun queryCurrentSnapshot() {
         scope.launch(ioDispatcher) { commandMutex.withLock { binder?.takeIf { it.isBinderAlive }?.let(::queryCurrentSnapshotLocked) } }
     }
+
+    /**
+     * Quiesce the OEM player before handing USB audio to Quick Cockpit.
+     *
+     * The factory's focus callback can restart after a one-time PAUSE, so this requires
+     * a stable, fresh false isPlaying observation instead of trusting the command response.
+     * It deliberately does not change Logic source ownership or stop the OEM package.
+     */
+    suspend fun pauseAndConfirmForLocalPlayback(
+        stableForMs: Long = 350L,
+        minimumObservationMs: Long = 0L,
+        timeoutMs: Long = 1_800L,
+        reissuePauseOnRestart: Boolean = false,
+        markUserExplicitlyPausedOnSuccess: Boolean = false,
+        shouldContinue: () -> Boolean = { true }
+    ): Boolean = commandMutex.withLock {
+        val service = binder?.takeIf { it.isBinderAlive } ?: run {
+            diagnostics.log("UsbMediaRepository", "WARN", "Local USB handoff aborted: OEM USB Binder is unavailable")
+            return@withLock false
+        }
+        if (!shouldContinue()) {
+            diagnostics.log("UsbMediaRepository", "WARN", "Local USB handoff aborted: request was superseded before OEM PAUSE")
+            return@withLock false
+        }
+        if (!transactSimpleSync(service, TX_PAUSE)) {
+            diagnostics.log("UsbMediaRepository", "WARN", "Local USB handoff aborted: OEM PAUSE transaction was rejected")
+            return@withLock false
+        }
+        // This loop suspends between fresh Binder observations. Measure elapsed time with
+        // a monotonic clock so wall-clock/NTP adjustments cannot shorten the factory-stop window.
+        val startedAtNanos = System.nanoTime()
+        val timeoutNanos = java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(timeoutMs.coerceAtLeast(0L))
+        val minimumObservationNanos = java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(
+            minimumObservationMs.coerceAtLeast(0L)
+        )
+        val stableForNanos = java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(stableForMs.coerceAtLeast(0L))
+        var lastPauseAtNanos = startedAtNanos
+        var stoppedSinceNanos: Long? = null
+        while (System.nanoTime() - startedAtNanos < timeoutNanos) {
+            if (!shouldContinue() || binder !== service || !service.isBinderAlive) return@withLock false
+            val playing = transactBoolean(service, TX_IS_PLAYING) ?: run {
+                diagnostics.log("UsbMediaRepository", "WARN", "Local USB handoff aborted: OEM isPlaying read-back is unavailable")
+                return@withLock false
+            }
+            val nowNanos = System.nanoTime()
+            if (playing) {
+                stoppedSinceNanos = null
+                if (reissuePauseOnRestart && nowNanos - lastPauseAtNanos >= 300_000_000L) {
+                    if (!transactSimpleSync(service, TX_PAUSE)) {
+                        diagnostics.log("UsbMediaRepository", "WARN", "Local USB handoff aborted: OEM player restarted and repeated PAUSE was rejected")
+                        return@withLock false
+                    }
+                    lastPauseAtNanos = nowNanos
+                }
+            } else {
+                val stoppedSince = stoppedSinceNanos ?: nowNanos.also { stoppedSinceNanos = it }
+                if (nowNanos - startedAtNanos >= minimumObservationNanos &&
+                    nowNanos - stoppedSince >= stableForNanos
+                ) {
+                    val previousUserPause = userExplicitlyPaused
+                    val previousPlayAt = lastConfirmedPlayingAtMs
+                    val previousPauseAt = lastServicePausedAtMs
+                    queryCurrentSnapshotLocked(service)
+                    if (markUserExplicitlyPausedOnSuccess) {
+                        userExplicitlyPaused = true
+                        lastConfirmedPlayingAtMs = 0L
+                        lastServicePausedAtMs = System.currentTimeMillis()
+                    } else {
+                        userExplicitlyPaused = previousUserPause
+                        lastConfirmedPlayingAtMs = previousPlayAt
+                        lastServicePausedAtMs = previousPauseAt
+                    }
+                    return@withLock true
+                }
+            }
+            delay(100L)
+        }
+        diagnostics.log("UsbMediaRepository", "WARN", "Local USB handoff timed out: OEM player did not remain stopped for the required stability window")
+        false
+    }
+
+    /**
+     * Quiesces factory USB autoplay after insertion. Repeated PAUSE observations catch delayed
+     * OEM focus-resume callbacks. The insertion policy is rechecked on every poll so an
+     * intentional external app launch is never interrupted by this guard.
+     */
+    suspend fun suppressFactoryAutoplayAfterUsbInsertion(
+        shouldContinue: () -> Boolean = { true }
+    ): Boolean = pauseAndConfirmForLocalPlayback(
+        stableForMs = 650L,
+        minimumObservationMs = 650L,
+        timeoutMs = 3_800L,
+        reissuePauseOnRestart = true,
+        markUserExplicitlyPausedOnSuccess = true,
+        shouldContinue = shouldContinue
+    )
+
+    /** Null means the OEM Binder could not provide a fresh playback observation. */
+    suspend fun isFactoryPlaybackStoppedForLocal(): Boolean? =
+        commandMutex.withLock {
+            val service = binder?.takeIf { it.isBinderAlive } ?: return@withLock null
+            transactBoolean(service, TX_IS_PLAYING)?.not()
+        }
+    private suspend fun awaitFactoryPlaybackStateLocked(
+        service: IBinder,
+        wantPlaying: Boolean,
+        stableForMs: Long,
+        timeoutMs: Long,
+        reissueCommand: Int? = null,
+        reissueIntervalMs: Long = 300L,
+        shouldContinue: () -> Boolean = { true }
+    ): Boolean {
+        // This loop advances with kotlinx.coroutines.delay(), so its clock must advance
+        // independently of Android's/Robolectric's shadow SystemClock.
+        val startedAtNanos = System.nanoTime()
+        val timeoutNanos = timeoutMs * 1_000_000L
+        val stableForNanos = stableForMs * 1_000_000L
+        val reissueIntervalNanos = reissueIntervalMs * 1_000_000L
+        var stableSinceNanos: Long? = null
+        var lastReissueAtNanos = startedAtNanos
+
+        while (System.nanoTime() - startedAtNanos < timeoutNanos) {
+            if (!shouldContinue() || binder !== service || !service.isBinderAlive) return false
+            val observed = transactBoolean(service, TX_IS_PLAYING) ?: return false
+            val nowNanos = System.nanoTime()
+            queryCurrentSnapshotLocked(service)
+            if (observed == wantPlaying) {
+                val stableSince = stableSinceNanos ?: nowNanos.also { stableSinceNanos = it }
+                if (nowNanos - stableSince >= stableForNanos) return true
+            } else {
+                stableSinceNanos = null
+                if (reissueCommand != null && nowNanos - lastReissueAtNanos >= reissueIntervalNanos) {
+                    if (!transactSimpleSync(service, reissueCommand)) return false
+                    lastReissueAtNanos = nowNanos
+                }
+            }
+            delay(100L)
+        }
+        return false
+    }
+
     private fun queryCurrentSnapshotLocked(b: IBinder) {
         if (!b.isBinderAlive) return
         val revisionAtReadStart = synchronized(callbackStateLock) { serviceCallbackRevision }

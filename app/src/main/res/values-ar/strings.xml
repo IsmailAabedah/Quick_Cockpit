@@ -2,4 +2,8 @@
 <resources>
     <string name="app_name">كويك كوكبيت</string>
     <string name="accessibility_service_description">يوفر اختصاري الرجوع والصفحة الرئيسية. بعد طلب البحث، يُدخل العبارة في تطبيق نشان أو بلد المحدد. يقرأ عناصر التطبيق لهذه العملية فقط ولا يحتفظ بمحتوى التطبيقات الأخرى.</string>
+    <string name="usb_playback_channel_name">تشغيل موسيقى USB</string>
+    <string name="usb_playback_channel_description">حالة تشغيل الموسيقى من ذاكرة USB في كويك كوكبيت</string>
+    <string name="usb_playback_notification_playing">تشغيل الموسيقى من USB</string>
+    <string name="usb_playback_notification_paused">موسيقى USB متوقفة مؤقتاً</string>
 </resources>

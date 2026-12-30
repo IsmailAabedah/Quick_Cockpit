@@ -125,7 +125,21 @@ data class MediaState(
     val btMutedAssumed: Boolean? = null,
     val streamMusicVolume: Int = 0,
     val streamMusicMaxVolume: Int = 0,
-    val btConnectionStatus: BluetoothConnectionStatus = BluetoothConnectionStatus.UNKNOWN
+    val btConnectionStatus: BluetoothConnectionStatus = BluetoothConnectionStatus.UNKNOWN,
+    val usbLocalPlaybackActive: Boolean = false,
+    val usbLocalPlaybackPreparing: Boolean = false,
+    val usbLocalWantsPlayback: Boolean = false,
+    val usbLocalTrackPath: String = "",
+    val usbLocalPositionMs: Long = 0L,
+    val usbLocalDurationMs: Long = 0L,
+    val usbLocalQueueCount: Int = 0,
+    val usbLocalQueueTracks: List<UsbTrackItem> = emptyList(),
+    val usbLocalQueueIndex: Int = -1,
+    val usbLocalPlaybackError: String = "",
+    val usbLocalQueueMode: String = "REPEAT_ALL",
+    val usbLocalTracks: List<UsbTrackItem> = emptyList(),
+    val usbLocalLibraryReady: Boolean = false,
+    val usbLocalLibraryScanning: Boolean = false
 )
 
 data class McuAudioSettings(

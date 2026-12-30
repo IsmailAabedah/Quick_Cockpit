@@ -52,6 +52,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -97,6 +98,18 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_OPEN_MAINTENANCE = "com.example.extra.OPEN_MAINTENANCE"
         const val EXTRA_MAINTENANCE_ITEM_ID = "com.example.extra.MAINTENANCE_ITEM_ID"
         const val EXTRA_NOTIFICATION_EVENT_KEY = "com.example.extra.NOTIFICATION_EVENT_KEY"
+    }
+
+    // SavedStateViewModelFactory delegates AndroidViewModel creation to the process-wide
+    // AndroidViewModelFactory.getInstance(application) singleton. Robolectric can create a new
+    // Application for each Activity while that singleton survives in the test process, causing
+    // a later Activity's ViewModel to retain an earlier Application and its repository graph.
+    // CockpitViewModel has no SavedStateHandle dependency, so bind its factory directly to this
+    // Activity's Application instead of using the global singleton.
+    override val defaultViewModelProviderFactory: ViewModelProvider.Factory by lazy(
+        LazyThreadSafetyMode.NONE
+    ) {
+        ViewModelProvider.AndroidViewModelFactory(application)
     }
 
     private val viewModel: CockpitViewModel by viewModels()
@@ -231,6 +244,40 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
     ) { granted ->
         hasGpsPermission = granted
         viewModel.refreshGpsTracking()
+    }
+    var hasUsbStoragePermission by remember {
+        androidx.compose.runtime.mutableStateOf(
+            ContextCompat.checkSelfPermission(
+                permissionContext,
+                if (android.os.Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
+                else Manifest.permission.READ_EXTERNAL_STORAGE
+            ) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+    var pendingUsbSelection by remember {
+        mutableStateOf<Pair<com.example.model.UsbTrackItem, List<com.example.model.UsbTrackItem>>?>(null)
+    }
+    var pendingUsbLibraryAction by remember { mutableStateOf<String?>(null) }
+    var pendingUsbFolderPath by remember { mutableStateOf<String?>(null) }
+    val usbStoragePermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        hasUsbStoragePermission = granted
+        if (granted) {
+            when (pendingUsbLibraryAction) {
+                "open" -> viewModel.openUsbPage(pendingUsbFolderPath)
+                "folder" -> pendingUsbFolderPath?.let(viewModel::playUsbFolder)
+                "all" -> viewModel.playAllUsbTracks()
+                "refresh" -> viewModel.refreshUsbLibrary()
+                else -> {
+                    viewModel.refreshUsbLibrary()
+                    pendingUsbSelection?.let { (track, queue) -> viewModel.selectUsbTrack(track, queue) }
+                }
+            }
+        }
+        pendingUsbSelection = null
+        pendingUsbLibraryAction = null
+        pendingUsbFolderPath = null
     }
     val vehicleState by viewModel.vehicleState.collectAsStateWithLifecycle()
     val tpmsHistory by viewModel.tpmsHistory.collectAsStateWithLifecycle()
@@ -677,7 +724,74 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                     onDeleteRadioFavorite = { viewModel.deleteRadioFavorite(it) },
                                     onOpenFactoryRadio = { viewModel.openFactoryRadio() },
                                     onOpenFactoryUsbMusic = { viewModel.openFactoryUsbMusic() },
-                                    onSelectUsbTrack = { track -> viewModel.selectUsbTrack(track) },
+                                    onSelectUsbTrack = { track, visibleQueue ->
+                                        if (hasUsbStoragePermission) {
+                                            viewModel.selectUsbTrack(track, visibleQueue)
+                                        } else {
+                                            pendingUsbSelection = track to visibleQueue
+                                            usbStoragePermissionLauncher.launch(
+                                                if (android.os.Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
+                                                else Manifest.permission.READ_EXTERNAL_STORAGE
+                                            )
+                                        }
+                                    },
+                                    onPlayUsbFolder = { folder ->
+                                        if (hasUsbStoragePermission) viewModel.playUsbFolder(folder)
+                                        else {
+                                            pendingUsbLibraryAction = "folder"
+                                            pendingUsbFolderPath = folder
+                                            usbStoragePermissionLauncher.launch(
+                                                if (android.os.Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
+                                                else Manifest.permission.READ_EXTERNAL_STORAGE
+                                            )
+                                        }
+                                    },
+                                    onPlayUsbAll = {
+                                        if (hasUsbStoragePermission) viewModel.playAllUsbTracks()
+                                        else {
+                                            pendingUsbLibraryAction = "all"
+                                            usbStoragePermissionLauncher.launch(
+                                                if (android.os.Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
+                                                else Manifest.permission.READ_EXTERNAL_STORAGE
+                                            )
+                                        }
+                                    },
+                                    onOpenUsbPage = { folderPath ->
+                                        if (hasUsbStoragePermission) {
+                                            viewModel.openUsbPage(folderPath)
+                                        } else {
+                                            pendingUsbLibraryAction = "open"
+                                            pendingUsbFolderPath = folderPath
+                                            usbStoragePermissionLauncher.launch(
+                                                if (android.os.Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
+                                                else Manifest.permission.READ_EXTERNAL_STORAGE
+                                            )
+                                        }
+                                    },
+                                    onRefreshUsbLibrary = {
+                                        if (hasUsbStoragePermission) viewModel.refreshUsbLibrary()
+                                        else {
+                                            pendingUsbLibraryAction = "refresh"
+                                            usbStoragePermissionLauncher.launch(
+                                                if (android.os.Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
+                                                else Manifest.permission.READ_EXTERNAL_STORAGE
+                                            )
+                                        }
+                                    },
+                                    onUsbLocalPlayPause = { viewModel.toggleUsbLocalPlayback() },
+                                    onUsbLocalNext = { viewModel.nextUsbLocalTrack() },
+                                    onUsbLocalPrevious = { viewModel.previousUsbLocalTrack() },
+                                    onCycleUsbQueueMode = { viewModel.cycleUsbQueueMode() },
+                                    onSeekUsbPlayback = { viewModel.seekUsbPlayback(it) },
+                                    usbStoragePermissionGranted = hasUsbStoragePermission,
+                                    onRequestUsbStoragePermission = { folderPath ->
+                                        pendingUsbLibraryAction = "open"
+                                        pendingUsbFolderPath = folderPath
+                                        usbStoragePermissionLauncher.launch(
+                                            if (android.os.Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
+                                            else Manifest.permission.READ_EXTERNAL_STORAGE
+                                        )
+                                    },
                                     onSetUsbNavigationFolder = { viewModel.setUsbNavigationFolder(it) },
                                     onClearUsbNavigationSession = { viewModel.clearUsbNavigationSession() },
                                     onOpenFactoryBtMusic = { viewModel.openFactoryBtMusic() },

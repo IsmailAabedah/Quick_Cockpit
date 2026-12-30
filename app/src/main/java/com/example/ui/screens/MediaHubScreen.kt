@@ -21,19 +21,25 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Bluetooth
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.QueueMusic
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Equalizer
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Delete
@@ -47,6 +53,8 @@ import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Usb
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -84,9 +92,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.RadioFavoriteEntity
 import com.example.media.RadioPresetNavigationPolicy
-import com.example.media.UsbPlaybackMetadata
-import com.example.media.UsbTrackResolution
-import com.example.media.resolveUsbPlaybackTrackIndex
 import com.example.model.AppLanguage
 import com.example.model.AudioEqPreset
 import com.example.model.LauncherSettings
@@ -156,7 +161,18 @@ fun MediaHubScreen(
     onDeleteRadioFavorite: (Long) -> Unit,
     onOpenFactoryRadio: () -> Unit,
     onOpenFactoryUsbMusic: () -> Unit,
-    onSelectUsbTrack: (UsbTrackItem) -> Unit = { },
+    onSelectUsbTrack: (UsbTrackItem, List<UsbTrackItem>) -> Unit = { _, _ -> },
+    onPlayUsbFolder: (String) -> Unit = {},
+    onPlayUsbAll: () -> Unit = {},
+    onOpenUsbPage: (String?) -> Unit = {},
+    onRefreshUsbLibrary: () -> Unit = {},
+    onUsbLocalPlayPause: () -> Unit = {},
+    onUsbLocalNext: () -> Unit = {},
+    onUsbLocalPrevious: () -> Unit = {},
+    onCycleUsbQueueMode: () -> Unit = {},
+    onSeekUsbPlayback: (Long) -> Unit = {},
+    usbStoragePermissionGranted: Boolean = true,
+    onRequestUsbStoragePermission: (String?) -> Unit = {},
     onSetUsbNavigationFolder: (String?) -> Unit,
     onClearUsbNavigationSession: () -> Unit,
     onOpenFactoryBtMusic: () -> Unit,
@@ -186,8 +202,9 @@ fun MediaHubScreen(
     var selectedTab by remember(forceUsbMediaTab) {
         mutableIntStateOf(tabIndexForSource(initialSource) ?: 0)
     }
+    var selectedUsbFolderPath by remember { mutableStateOf<String?>(null) }
     var entrySourceApplied by remember(forceUsbMediaTab) {
-        mutableStateOf(forceUsbMediaTab)
+        mutableStateOf(false)
     }
     var audioPanelVisible by remember(forceUsbMediaTab) { mutableStateOf(false) }
     val lang = settings.language
@@ -196,29 +213,41 @@ fun MediaHubScreen(
     // so this safety-relevant navigation hit target remains 48 physical dp on the head unit.
     val audioToolbarTouchTarget = 48.dp / metrics.compactLayoutScale
 
-    LaunchedEffect(settings.autoDetectMediaSource, settings.preferredMediaSource, mediaState.activeSource, mediaState.updatedAtMs) {
-        val sourceSnapshotReady = !settings.autoDetectMediaSource || mediaState.updatedAtMs > 0L
+    LaunchedEffect(
+        settings.autoDetectMediaSource,
+        settings.preferredMediaSource,
+        mediaState.activeSource,
+        mediaState.updatedAtMs,
+        forceUsbMediaTab
+    ) {
+        val sourceSnapshotReady = forceUsbMediaTab ||
+            !settings.autoDetectMediaSource || mediaState.updatedAtMs > 0L
         if (!entrySourceApplied && sourceSnapshotReady) {
             val entrySource = resolveMediaHubEntrySource(
                 autoDetectMediaSource = settings.autoDetectMediaSource,
                 preferredMediaSource = settings.preferredMediaSource,
-                activeSource = mediaState.activeSource
+                activeSource = mediaState.activeSource,
+                forceUsbMediaTab = forceUsbMediaTab
             )
             selectedTab = tabIndexForSource(entrySource) ?: 0
             when (entrySource) {
                 MediaSourceType.RADIO,
-                MediaSourceType.USB_MUSIC,
                 MediaSourceType.BLUETOOTH_MUSIC,
                 MediaSourceType.AUX -> {
-                    if (mediaState.activeSource != entrySource) onSelectSource(entrySource)
+                    if (mediaState.activeSource != entrySource ||
+                        entrySource == MediaSourceType.BLUETOOTH_MUSIC
+                    ) onSelectSource(entrySource)
                 }
+                MediaSourceType.USB_MUSIC -> onOpenUsbPage(selectedUsbFolderPath)
                 else -> Unit
             }
             entrySourceApplied = true
         }
     }
 
-    LaunchedEffect(mediaState.activeSource, entrySourceApplied) {
+    // Do not overwrite the entry tab with the old source snapshot just because the initial
+    // entry effect completed. Follow the actual source after it changes.
+    LaunchedEffect(mediaState.activeSource, forceUsbMediaTab) {
         if (entrySourceApplied && !forceUsbMediaTab) {
             tabIndexForSource(mediaState.activeSource)?.let { selectedTab = it }
         }
@@ -402,8 +431,10 @@ fun MediaHubScreen(
                         label = usbTabLabel,
                         selected = selectedTab == 1,
                         onClick = {
+                            // Opening USB starts the selected folder or All tracks, unless a
+                            // previously suspended local session must be resumed first.
                             selectedTab = 1
-                            onSelectSource(MediaSourceType.USB_MUSIC)
+                            onOpenUsbPage(selectedUsbFolderPath)
                         },
                         compact = metrics.isCompactHeadUnit,
                         expanded = true,
@@ -520,11 +551,20 @@ fun MediaHubScreen(
                         mediaState = mediaState,
                         lang = lang,
                         strings = strings,
-                        onPlayPause = onPlayPause,
-                        onNext = onNext,
-                        onPrev = onPrev,
                         onOpenFactory = onOpenFactoryUsbMusic,
                         onSelectTrack = onSelectUsbTrack,
+                        onPlayFolder = onPlayUsbFolder,
+                        onPlayAll = onPlayUsbAll,
+                        onRefreshLibrary = onRefreshUsbLibrary,
+                        onLocalPlayPause = onUsbLocalPlayPause,
+                        onLocalNext = onUsbLocalNext,
+                        onLocalPrevious = onUsbLocalPrevious,
+                        onCycleQueueMode = onCycleUsbQueueMode,
+                        onSeekPlayback = onSeekUsbPlayback,
+                        usbStoragePermissionGranted = usbStoragePermissionGranted,
+                        onRequestStoragePermission = { onRequestUsbStoragePermission(selectedUsbFolderPath) },
+                        selectedFolderPath = selectedUsbFolderPath,
+                        onSelectedFolderPathChange = { selectedUsbFolderPath = it },
                         onSetNavigationFolder = onSetUsbNavigationFolder,
                         onClearNavigationSession = onClearUsbNavigationSession
                     )
@@ -547,10 +587,7 @@ fun MediaHubScreen(
                         vehicleState = vehicleState,
                         lang = lang,
                         strings = strings,
-                        onOpenFactoryVideo = {
-                            onSelectSource(MediaSourceType.VIDEO)
-                            onOpenFactoryVideo()
-                        },
+                        onOpenFactoryVideo = onOpenFactoryVideo,
                         onOpenFactoryPicture = onOpenFactoryPicture
                     )
                 }
@@ -1142,42 +1179,71 @@ private fun UsbTab(
     mediaState: MediaState,
     lang: AppLanguage,
     strings: CockpitStrings,
-    onPlayPause: () -> Unit,
-    onNext: () -> Unit,
-    onPrev: () -> Unit,
     onOpenFactory: () -> Unit,
-    onSelectTrack: (UsbTrackItem) -> Unit,
+    onSelectTrack: (UsbTrackItem, List<UsbTrackItem>) -> Unit,
+    onPlayFolder: (String) -> Unit,
+    onPlayAll: () -> Unit,
+    onRefreshLibrary: () -> Unit,
+    onLocalPlayPause: () -> Unit,
+    onLocalNext: () -> Unit,
+    onLocalPrevious: () -> Unit,
+    onCycleQueueMode: () -> Unit,
+    onSeekPlayback: (Long) -> Unit,
+    usbStoragePermissionGranted: Boolean,
+    onRequestStoragePermission: (String?) -> Unit,
+    selectedFolderPath: String?,
+    onSelectedFolderPathChange: (String?) -> Unit,
     onSetNavigationFolder: (String?) -> Unit,
     onClearNavigationSession: () -> Unit
 ) {
     val metrics = LocalCockpitMetrics.current
+    val ultraCompact = metrics.isUltraCompactHeight || metrics.heightDp < 292f
     val primary = MaterialTheme.colorScheme.primary
     val semantic = LocalCockpitSemanticColors.current
     val contentDirection = LocalLayoutDirection.current
-    val context = LocalContext.current
-    val folderPaths = remember(mediaState.usbTracks) {
-        buildUsbFolderOptions(mediaState.usbTracks)
+    // Selectable rows must come from the local filesystem index. OEM provider entries may enrich
+    // their metadata, but a provider-only row is not proof that MediaPlayer can read that path.
+    val browseTracks = if (mediaState.usbLocalLibraryReady) mediaState.usbLocalTracks else emptyList()
+    var searchQuery by remember { mutableStateOf("") }
+    var queueMenuExpanded by remember { mutableStateOf(false) }
+    var seekDraft by remember(mediaState.usbLocalTrackPath) { mutableFloatStateOf(0f) }
+    var isSeeking by remember(mediaState.usbLocalTrackPath) { mutableStateOf(false) }
+    val filteredTracks = remember(browseTracks, searchQuery) {
+        val query = searchQuery.trim()
+        if (query.isEmpty()) browseTracks else browseTracks.filter { track ->
+            track.title.contains(query, ignoreCase = true) ||
+                track.name.contains(query, ignoreCase = true) ||
+                track.artist.contains(query, ignoreCase = true) ||
+                track.album.contains(query, ignoreCase = true) ||
+                track.path.contains(query, ignoreCase = true)
+        }
     }
-    var selectedFolderPath by remember { mutableStateOf<String?>(null) }
-
-    // A chosen folder is scoped to this USB browser, not to the next Dashboard session.
+    val folderPaths = remember(browseTracks) {
+        buildUsbFolderOptions(browseTracks)
+    }
+    // Folder choice survives source-tab changes while this Media Hub remains mounted.
     DisposableEffect(Unit) {
         onDispose { onClearNavigationSession() }
     }
 
     fun selectFolder(folderPath: String?) {
-        selectedFolderPath = folderPath
-        onSetNavigationFolder(folderPath)
+        onSelectedFolderPathChange(folderPath)
     }
 
-    LaunchedEffect(mediaState.usbTracks, selectedFolderPath) {
+    LaunchedEffect(browseTracks, selectedFolderPath, mediaState.usbLocalLibraryReady) {
+        if (!mediaState.usbLocalLibraryReady) {
+            onSetNavigationFolder(selectedFolderPath)
+            return@LaunchedEffect
+        }
         val validFolderPath = selectedFolderPath?.takeIf { it in folderPaths }
-        if (validFolderPath != selectedFolderPath) selectedFolderPath = validFolderPath
+        if (validFolderPath != selectedFolderPath) {
+            onSelectedFolderPathChange(validFolderPath)
+        }
         onSetNavigationFolder(validFolderPath)
     }
 
-    val visibleTracks = remember(mediaState.usbTracks, selectedFolderPath) {
-        filterUsbTracksByFolder(mediaState.usbTracks, selectedFolderPath)
+    val visibleTracks = remember(filteredTracks, selectedFolderPath) {
+        filterUsbTracksByFolder(filteredTracks, selectedFolderPath)
     }
     val playerTitle = when (lang) {
         AppLanguage.AR -> "مشغّل USB"
@@ -1199,12 +1265,59 @@ private fun UsbTab(
         AppLanguage.EN -> "USB root"
         AppLanguage.FA -> "ریشه USB"
     }
-    val chooseTrackLabel = when (lang) {
-        AppLanguage.AR -> "لم يتم اختيار ملف"
-        AppLanguage.EN -> "No track selected"
-        AppLanguage.FA -> "فایلی انتخاب نشده"
+    val chooseTrackLabel = when {
+        mediaState.usbLocalLibraryScanning -> when (lang) {
+            AppLanguage.AR -> "جارٍ تجهيز قائمة USB..."
+            AppLanguage.EN -> "Preparing USB music..."
+            AppLanguage.FA -> "در حال آماده‌سازی موسیقی USB..."
+        }
+        mediaState.usbLocalLibraryReady && mediaState.usbLocalTracks.isEmpty() -> when (lang) {
+            AppLanguage.AR -> "لا توجد ملفات صوتية قابلة للتشغيل"
+            AppLanguage.EN -> "No playable USB audio files found"
+            AppLanguage.FA -> "فایل صوتی قابل پخشی در USB پیدا نشد"
+        }
+        else -> when (lang) {
+            AppLanguage.AR -> "سيبدأ تشغيل الموسيقى تلقائياً"
+            AppLanguage.EN -> "Music will start automatically"
+            AppLanguage.FA -> "پخش موسیقی به‌صورت خودکار آغاز می‌شود"
+        }
+    }
+    val playFolderLabel = when (lang) {
+        AppLanguage.AR -> "تشغيل المجلد"
+        AppLanguage.EN -> "Play folder"
+        AppLanguage.FA -> "پخش پوشه"
+    }
+    val playAllLabel = when (lang) {
+        AppLanguage.AR -> "تشغيل الكل"
+        AppLanguage.EN -> "Play all"
+        AppLanguage.FA -> "پخش همه"
+    }
+    val refreshLabel = when (lang) {
+        AppLanguage.AR -> "تحديث المكتبة"
+        AppLanguage.EN -> "Refresh library"
+        AppLanguage.FA -> "به‌روزرسانی کتابخانه"
+    }
+    val queueLabel = when (lang) {
+        AppLanguage.AR -> "قائمة التشغيل"
+        AppLanguage.EN -> "Play queue"
+        AppLanguage.FA -> "صف پخش"
+    }
+    val searchHint = when (lang) {
+        AppLanguage.AR -> "ابحث بالاسم أو الفنان أو الألبوم..."
+        AppLanguage.EN -> "Search title, artist or album..."
+        AppLanguage.FA -> "جست‌وجوی نام، هنرمند یا آلبوم..."
     }
     val noMediaLabel = when {
+        mediaState.usbLocalLibraryScanning -> when (lang) {
+            AppLanguage.AR -> "جارٍ فحص ملفات USB..."
+            AppLanguage.EN -> "Scanning USB files..."
+            AppLanguage.FA -> "در حال بررسی فایل‌های USB..."
+        }
+        mediaState.usbMounted && !usbStoragePermissionGranted -> when (lang) {
+            AppLanguage.AR -> "اسمح بالوصول إلى ملفات USB لعرض المكتبة وتشغيلها."
+            AppLanguage.EN -> "Allow USB file access to browse and play your library."
+            AppLanguage.FA -> "برای مشاهده و پخش کتابخانه، اجازه دسترسی USB را بدهید."
+        }
         mediaState.usbMounted -> when (lang) {
             AppLanguage.AR -> "لا توجد ملفات صوتية على USB."
             AppLanguage.EN -> "No audio files found on USB."
@@ -1241,22 +1354,59 @@ private fun UsbTab(
         AppLanguage.EN -> "PAUSED"
         AppLanguage.FA -> "مکث"
     }
-    val directTrackSelectionUnavailableLabel = when (lang) {
-        AppLanguage.AR -> "لا يتيح مشغل المصنع اختيار مقطع آخر بأمان لأنه لا يكشف وضع التشغيل. استخدم التالي أو السابق."
-        AppLanguage.EN -> "The factory player does not expose its play mode, so another track cannot be selected safely. Use Next or Previous."
-        AppLanguage.FA -> "پخش‌کننده کارخانه حالت پخش را ارائه نمی‌کند؛ انتخاب مستقیم آهنگ دیگر ایمن نیست. از بعدی یا قبلی استفاده کنید."
+    val factoryPlayingLabel = when (lang) {
+        AppLanguage.AR -> "مشغّل المصنع نشط"
+        AppLanguage.EN -> "Factory player active"
+        AppLanguage.FA -> "پخش‌کننده کارخانه فعال است"
     }
-    val currentTitle = mediaState.title.ifBlank { chooseTrackLabel }
-    val currentSubtitle = mediaState.artist.ifBlank {
-        mediaState.album.ifBlank { mediaState.usbMountPath }
+    val factoryPausedLabel = when (lang) {
+        AppLanguage.AR -> "مشغّل المصنع متوقف مؤقتاً"
+        AppLanguage.EN -> "Factory player paused"
+        AppLanguage.FA -> "پخش‌کننده کارخانه مکث است"
     }
-    val activeTrackIndex = when (val match = resolveUsbPlaybackTrackIndex(
-        mediaState.usbTracks,
-        UsbPlaybackMetadata(mediaState.title, mediaState.artist, mediaState.album)
-    )) {
-        is UsbTrackResolution.Match -> match.index
-        else -> null
+    val queueModeLabel = when (mediaState.usbLocalQueueMode) {
+        "ORDER" -> when (lang) {
+            AppLanguage.AR -> "ترتيب"
+            AppLanguage.EN -> "IN ORDER"
+            AppLanguage.FA -> "به‌ترتیب"
+        }
+        "REPEAT_ONE" -> when (lang) {
+            AppLanguage.AR -> "تكرار المقطع"
+            AppLanguage.EN -> "REPEAT ONE"
+            AppLanguage.FA -> "تکرار آهنگ"
+        }
+        "SHUFFLE" -> when (lang) {
+            AppLanguage.AR -> "عشوائي"
+            AppLanguage.EN -> "SHUFFLE"
+            AppLanguage.FA -> "تصادفی"
+        }
+        else -> when (lang) {
+            AppLanguage.AR -> "تكرار الكل"
+            AppLanguage.EN -> "REPEAT ALL"
+            AppLanguage.FA -> "تکرار همه"
+        }
     }
+    val localCurrentTrack = mediaState.usbLocalQueueTracks.getOrNull(mediaState.usbLocalQueueIndex)
+    val localSessionAvailable = mediaState.usbLocalTrackPath.isNotBlank() &&
+        localCurrentTrack != null
+    val localPlaybackActive = mediaState.usbLocalPlaybackActive && localSessionAvailable
+    val factoryUsbActive = !localPlaybackActive && mediaState.activeSource == MediaSourceType.USB_MUSIC
+    val localIsPlaying = localPlaybackActive && mediaState.isPlaying
+    val factoryIsPlaying = factoryUsbActive && mediaState.isPlaying
+    val currentTitle = when {
+        localSessionAvailable -> localCurrentTrack?.title?.ifBlank { localCurrentTrack.name } ?: chooseTrackLabel
+        factoryUsbActive -> mediaState.title.ifBlank { chooseTrackLabel }
+        else -> chooseTrackLabel
+    }
+    val currentSubtitle = when {
+        localSessionAvailable -> localCurrentTrack?.artist?.ifBlank { localCurrentTrack.album }.orEmpty()
+        factoryUsbActive -> mediaState.artist.ifBlank { mediaState.album }
+        else -> ""
+    }
+    val activeTrackPath = mediaState.usbLocalTrackPath
+        .replace('\\', '/')
+        .trimEnd('/')
+        .takeIf { it.isNotBlank() }
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Row(
@@ -1266,11 +1416,19 @@ private fun UsbTab(
             CompositionLocalProvider(LocalLayoutDirection provides contentDirection) {
                 CockpitGlassCard(
                     modifier = Modifier.weight(1.06f).fillMaxHeight().testTag("usb_file_browser_panel"),
-                    contentPadding = if (metrics.isCompactHeadUnit) 8.dp else 11.dp
+                    contentPadding = when {
+                        ultraCompact -> 5.dp
+                        metrics.isCompactHeadUnit -> 7.dp
+                        else -> 11.dp
+                    }
                 ) {
                     Column(
                         modifier = Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                        verticalArrangement = Arrangement.spacedBy(when {
+                            ultraCompact -> 3.dp
+                            metrics.isCompactHeadUnit -> 5.dp
+                            else -> 7.dp
+                        })
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -1284,7 +1442,7 @@ private fun UsbTab(
                                     maxLines = 1
                                 )
                                 Text(
-                                    text = visibleTracks.size.toString() + " / " + mediaState.usbTracks.size,
+                                    text = visibleTracks.size.toString() + " / " + filteredTracks.size,
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1
@@ -1294,24 +1452,86 @@ private fun UsbTab(
                                 label = if (mediaState.usbMounted) mountedLabel else noDriveLabel,
                                 color = if (mediaState.usbMounted) semantic.good else semantic.muted
                             )
+                            IconButton(
+                                onClick = onRefreshLibrary,
+                                enabled = !mediaState.usbLocalLibraryScanning,
+                                modifier = Modifier.size(32.dp).testTag("usb_refresh_library_button"),
+                                interactionSource = rememberTouchFeedbackInteractionSource()
+                            ) {
+                                Icon(Icons.Filled.Refresh, contentDescription = refreshLabel, modifier = Modifier.size(17.dp))
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(if (ultraCompact) 30.dp else 34.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.58f))
+                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f), CircleShape)
+                                .padding(horizontal = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Search,
+                                contentDescription = null,
+                                modifier = Modifier.size(15.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(Modifier.width(7.dp))
+                            Box(modifier = Modifier.weight(1f)) {
+                                if (searchQuery.isBlank()) {
+                                    Text(
+                                        text = searchHint,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1
+                                    )
+                                }
+                                BasicTextField(
+                                    value = searchQuery,
+                                    onValueChange = { searchQuery = it },
+                                    modifier = Modifier.fillMaxWidth().testTag("usb_search_field"),
+                                    singleLine = true,
+                                    textStyle = MaterialTheme.typography.bodySmall.copy(
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                )
+                            }
+                            if (searchQuery.isNotBlank()) {
+                                IconButton(
+                                    onClick = { searchQuery = "" },
+                                    modifier = Modifier.size(26.dp),
+                                    interactionSource = rememberTouchFeedbackInteractionSource()
+                                ) {
+                                    Icon(Icons.Filled.Clear, contentDescription = when (lang) {
+                                        AppLanguage.AR -> "مسح البحث"
+                                        AppLanguage.EN -> "Clear search"
+                                        AppLanguage.FA -> "پاک‌کردن جست‌وجو"
+                                    }, modifier = Modifier.size(15.dp))
+                                }
+                            }
                         }
 
                         if (folderPaths.isNotEmpty()) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
+                            LazyRow(
+                                modifier = Modifier.fillMaxWidth().testTag("usb_folder_filters"),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                CockpitFilterChip(
-                                    label = allFilesLabel,
-                                    selected = selectedFolderPath == null,
-                                    onClick = { selectFolder(null) },
-                                    compact = true,
-                                    modifier = Modifier.testTag("usb_folder_all")
-                                )
-                                folderPaths.forEachIndexed { index, folderPath ->
+                                item(key = "usb_folder_all") {
+                                    CockpitFilterChip(
+                                        label = allFilesLabel,
+                                        selected = selectedFolderPath == null,
+                                        onClick = { selectFolder(null) },
+                                        compact = true,
+                                        modifier = Modifier.testTag("usb_folder_all")
+                                    )
+                                }
+                                itemsIndexed(
+                                    items = folderPaths,
+                                    key = { _, folderPath -> folderPath }
+                                ) { index, folderPath ->
                                     val label = usbFolderChipLabel(folderPath, folderPaths, rootFolderLabel)
                                     CockpitFilterChip(
                                         label = label,
@@ -1323,17 +1543,83 @@ private fun UsbTab(
                                 }
                             }
                         }
+                        if (browseTracks.isNotEmpty()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).testTag("usb_folder_actions"),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                if (selectedFolderPath != null) {
+                                    CockpitFilterChip(
+                                        label = playFolderLabel,
+                                        selected = false,
+                                        onClick = { selectedFolderPath?.let(onPlayFolder) },
+                                        compact = true,
+                                        modifier = Modifier.testTag("usb_play_folder_button")
+                                    )
+                                }
+                                CockpitFilterChip(
+                                    label = playAllLabel,
+                                    selected = false,
+                                    onClick = onPlayAll,
+                                    compact = true,
+                                    modifier = Modifier.testTag("usb_play_all_button")
+                                )
+                            }
+                        }
 
                         if (visibleTracks.isEmpty()) {
                             Box(
                                 modifier = Modifier.weight(1f).fillMaxWidth(),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text(
-                                    text = if (mediaState.usbTracks.isEmpty()) noMediaLabel else folderEmptyLabel,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    style = MaterialTheme.typography.bodySmall
-                                )
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        text = if (browseTracks.isEmpty()) noMediaLabel else folderEmptyLabel,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                    if (searchQuery.isNotBlank() && filteredTracks.isEmpty()) {
+                                        Button(
+                                            onClick = { searchQuery = "" },
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                                        ) {
+                                            Text(
+                                                text = when (lang) {
+                                                    AppLanguage.AR -> "مسح البحث"
+                                                    AppLanguage.EN -> "Clear search"
+                                                    AppLanguage.FA -> "پاک‌کردن جست‌وجو"
+                                                },
+                                                style = MaterialTheme.typography.labelSmall,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+                                    if (
+                                        mediaState.usbMounted &&
+                                        mediaState.usbLocalLibraryReady &&
+                                        browseTracks.isEmpty() &&
+                                        !usbStoragePermissionGranted
+                                    ) {
+                                        Button(
+                                            onClick = { onRequestStoragePermission(selectedFolderPath) },
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                                        ) {
+                                            Text(
+                                                text = when (lang) {
+                                                    AppLanguage.AR -> "السماح بقراءة ملفات USB"
+                                                    AppLanguage.EN -> "Allow USB file access"
+                                                    AppLanguage.FA -> "اجازه خواندن فایل‌های USB"
+                                                },
+                                                style = MaterialTheme.typography.labelSmall,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         } else {
                             LazyColumn(
@@ -1348,7 +1634,8 @@ private fun UsbTab(
                                     val fileName = track.title.ifBlank {
                                         track.name.substringBeforeLast('.').ifBlank { track.name }
                                     }
-                                    val isCurrent = activeTrackIndex == entry.index
+                                    val isCurrent = localSessionAvailable &&
+                                        activeTrackPath == track.path.replace('\\', '/').trimEnd('/')
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -1363,15 +1650,7 @@ private fun UsbTab(
                                                 shape = MaterialTheme.shapes.small
                                             )
                                             .touchFeedbackClickable {
-                                                when (resolveUsbTrackTapAction(isCurrent)) {
-                                                    UsbTrackTapAction.ACTIVATE_CURRENT -> onSelectTrack(track)
-                                                    UsbTrackTapAction.DIRECT_SELECTION_UNAVAILABLE ->
-                                                        Toast.makeText(
-                                                            context,
-                                                            directTrackSelectionUnavailableLabel,
-                                                            Toast.LENGTH_LONG
-                                                        ).show()
-                                                }
+                                                onSelectTrack(track, visibleTracks.map { it.track })
                                             }
                                             .testTag("usb_track_item_" + entry.index)
                                             .padding(horizontal = 9.dp, vertical = 6.dp),
@@ -1404,7 +1683,7 @@ private fun UsbTab(
                                                 )
                                             }
                                         }
-                                        if (isCurrent && mediaState.isPlaying) {
+                                        if (isCurrent && localIsPlaying) {
                                             CockpitStatusPill(
                                                 label = strings.liveBadge,
                                                 color = semantic.good
@@ -1422,12 +1701,20 @@ private fun UsbTab(
                 CockpitGlassCard(
                     modifier = Modifier.weight(0.94f).fillMaxHeight().testTag("usb_player_panel"),
                     accentColor = primary,
-                    highlighted = mediaState.activeSource == MediaSourceType.USB_MUSIC,
-                    contentPadding = if (metrics.isCompactHeadUnit) 9.dp else 12.dp
+                    highlighted = localSessionAvailable || factoryUsbActive,
+                    contentPadding = when {
+                        ultraCompact -> 5.dp
+                        metrics.isCompactHeadUnit -> 7.dp
+                        else -> 12.dp
+                    }
                 ) {
                     Column(
                         modifier = Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.spacedBy(if (metrics.isCompactHeadUnit) 8.dp else 10.dp)
+                        verticalArrangement = Arrangement.spacedBy(when {
+                            ultraCompact -> 3.dp
+                            metrics.isCompactHeadUnit -> 6.dp
+                            else -> 10.dp
+                        })
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -1460,6 +1747,53 @@ private fun UsbTab(
                         }
 
                         Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (mediaState.usbLocalQueueTracks.isNotEmpty()) {
+                                Box {
+                                    IconButton(
+                                        onClick = { queueMenuExpanded = true },
+                                        modifier = Modifier.size(30.dp).testTag("usb_show_queue_button"),
+                                        interactionSource = rememberTouchFeedbackInteractionSource()
+                                    ) {
+                                        Icon(Icons.Filled.QueueMusic, contentDescription = queueLabel, modifier = Modifier.size(18.dp))
+                                    }
+                                    DropdownMenu(
+                                        expanded = queueMenuExpanded,
+                                        onDismissRequest = { queueMenuExpanded = false },
+                                        modifier = Modifier.heightIn(max = 300.dp)
+                                    ) {
+                                        mediaState.usbLocalQueueTracks.forEachIndexed { index, queuedTrack ->
+                                            DropdownMenuItem(
+                                                text = {
+                                                    Text(
+                                                        text = (if (index == mediaState.usbLocalQueueIndex) "▶ " else "") +
+                                                            queuedTrack.title.ifBlank { queuedTrack.name },
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                },
+                                                onClick = {
+                                                    queueMenuExpanded = false
+                                                    onSelectTrack(queuedTrack, mediaState.usbLocalQueueTracks)
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            CockpitFilterChip(
+                                label = queueModeLabel,
+                                selected = localSessionAvailable,
+                                onClick = onCycleQueueMode,
+                                compact = true,
+                                modifier = Modifier.testTag("usb_queue_mode")
+                            )
+                        }
+
+                        Row(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxWidth()
@@ -1478,13 +1812,18 @@ private fun UsbTab(
                                     MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.56f),
                                     MaterialTheme.shapes.large
                                 )
-                                .padding(if (metrics.isCompactHeadUnit) 9.dp else 12.dp),
+                                .padding(if (metrics.isCompactHeadUnit) 9.dp else 12.dp)
+                                .testTag("usb_track_summary"),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(if (metrics.isCompactHeadUnit) 72.dp else 82.dp)
+                                    .size(when {
+                                        ultraCompact -> 48.dp
+                                        metrics.isCompactHeadUnit -> 62.dp
+                                        else -> 82.dp
+                                    })
                                     .clip(MaterialTheme.shapes.large)
                                     .background(
                                         Brush.linearGradient(
@@ -1506,7 +1845,11 @@ private fun UsbTab(
                                     imageVector = Icons.Filled.Usb,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.size(if (metrics.isCompactHeadUnit) 35.dp else 42.dp)
+                                    modifier = Modifier.size(when {
+                                        ultraCompact -> 25.dp
+                                        metrics.isCompactHeadUnit -> 31.dp
+                                        else -> 42.dp
+                                    })
                                 )
                                 Box(
                                     modifier = Modifier
@@ -1515,7 +1858,7 @@ private fun UsbTab(
                                         .size(7.dp)
                                         .clip(CircleShape)
                                         .background(
-                                            if (mediaState.isPlaying) semantic.good
+                                            if (localIsPlaying || factoryIsPlaying) semantic.good
                                             else MaterialTheme.colorScheme.outline
                                         )
                                 )
@@ -1544,24 +1887,226 @@ private fun UsbTab(
                                     )
                                 }
                                 Text(
-                                    text = if (mediaState.isPlaying) playingLabel else pausedLabel,
+                                    text = when {
+                                        !localSessionAvailable && !factoryUsbActive -> chooseTrackLabel
+                                        mediaState.usbLocalPlaybackPreparing -> when (lang) {
+                                            AppLanguage.AR -> if (mediaState.usbLocalWantsPlayback) "جارٍ تجهيز الملف..." else "تجهيز الملف متوقف مؤقتاً"
+                                            AppLanguage.EN -> if (mediaState.usbLocalWantsPlayback) "Preparing track..." else "Preparing · paused"
+                                            AppLanguage.FA -> if (mediaState.usbLocalWantsPlayback) "در حال آماده‌سازی..." else "آماده‌سازی · مکث"
+                                        }
+                                        localIsPlaying -> playingLabel
+                                        factoryIsPlaying -> factoryPlayingLabel
+                                        factoryUsbActive -> factoryPausedLabel
+                                        else -> pausedLabel
+                                    },
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = if (mediaState.isPlaying) semantic.good else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = if (localIsPlaying || factoryIsPlaying || (mediaState.usbLocalPlaybackPreparing && mediaState.usbLocalWantsPlayback)) semantic.good else MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1
                                 )
                             }
                         }
 
+                        if (localSessionAvailable && mediaState.usbLocalDurationMs > 0L) {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                val liveProgress = (
+                                    mediaState.usbLocalPositionMs.toFloat() /
+                                        mediaState.usbLocalDurationMs.toFloat()
+                                    ).coerceIn(0f, 1f)
+                                if (ultraCompact) {
+                                    BoxWithConstraints(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(4.dp)
+                                            .clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxHeight()
+                                                .fillMaxWidth(if (isSeeking) seekDraft else liveProgress)
+                                                .background(primary, CircleShape)
+                                        )
+                                    }
+                                } else {
+                                    Slider(
+                                        value = if (isSeeking) seekDraft else liveProgress,
+                                        onValueChange = {
+                                            seekDraft = it
+                                            isSeeking = true
+                                        },
+                                        onValueChangeFinished = {
+                                            onSeekPlayback((seekDraft * mediaState.usbLocalDurationMs).toLong())
+                                            isSeeking = false
+                                        },
+                                        enabled = mediaState.usbLocalPlaybackActive && !mediaState.usbLocalPlaybackPreparing,
+                                        modifier = Modifier.fillMaxWidth().height(34.dp),
+                                        colors = SliderDefaults.colors(
+                                            thumbColor = primary,
+                                            activeTrackColor = primary,
+                                            inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant
+                                        )
+                                    )
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = formatUsbPlaybackTime(
+                                            if (isSeeking) (seekDraft * mediaState.usbLocalDurationMs).toLong()
+                                            else mediaState.usbLocalPositionMs
+                                        ),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = mediaState.usbLocalQueueCount.toString() + " " + when (lang) {
+                                            AppLanguage.AR -> "مقاطع"
+                                            AppLanguage.EN -> "tracks"
+                                            AppLanguage.FA -> "آهنگ"
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1
+                                    )
+                                    Text(
+                                        text = formatUsbPlaybackTime(mediaState.usbLocalDurationMs),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                        if (mediaState.usbLocalPlaybackError.isNotBlank()) {
+                            Text(
+                                text = when (mediaState.usbLocalPlaybackError) {
+                                    "permission_required" -> when (lang) {
+                                        AppLanguage.AR -> "اسمح بالوصول إلى ملفات الصوت لتشغيل USB."
+                                        AppLanguage.EN -> "Allow audio-file access to play USB music."
+                                        AppLanguage.FA -> "برای پخش موسیقی USB، دسترسی فایل‌های صوتی را بدهید."
+                                    }
+                                    "track_skipped_unsupported" -> when (lang) {
+                                        AppLanguage.AR -> "تعذّر تشغيل هذا الملف؛ انتقل المشغّل إلى المقطع التالي."
+                                        AppLanguage.EN -> "This file could not be played; skipped to the next track."
+                                        AppLanguage.FA -> "این فایل پخش نشد؛ به آهنگ بعدی رفتیم."
+                                    }
+                                    "no_playable_tracks" -> when (lang) {
+                                        AppLanguage.AR -> "تعذّر تشغيل ملفات هذا الطابور. تحقق من صيغ الملفات."
+                                        AppLanguage.EN -> "No track in this queue could be played. Check the file formats."
+                                        AppLanguage.FA -> "هیچ‌یک از آهنگ‌های این صف پخش نشد؛ قالب فایل‌ها را بررسی کنید."
+                                    }
+                                    "playback_blocked_by_call_or_reverse" -> when (lang) {
+                                        AppLanguage.AR -> "أُوقف التشغيل بسبب مكالمة أو تشغيل الكاميرا الخلفية."
+                                        AppLanguage.EN -> "Playback is blocked during a call or while reversing."
+                                        AppLanguage.FA -> "پخش هنگام تماس یا دنده عقب متوقف است."
+                                    }
+                                    "factory_service_unavailable" -> when (lang) {
+                                        AppLanguage.AR -> "لم يكتمل الاتصال بخدمة USB في المصنع؛ انتظر لحظات ثم أعد المحاولة."
+                                        AppLanguage.EN -> "The factory USB service is not ready yet. Wait briefly and retry."
+                                        AppLanguage.FA -> "اتصال سرویس USB کارخانه هنوز آماده نیست؛ کمی صبر کنید و دوباره تلاش کنید."
+                                    }
+                                    "usb_volume_unavailable" -> when (lang) {
+                                        AppLanguage.AR -> "الفلاشة غير مركّبة أو لم تعد ملفاتها متاحة."
+                                        AppLanguage.EN -> "The USB drive is not mounted or its files are unavailable."
+                                        AppLanguage.FA -> "فلش نصب نیست یا فایل‌های آن در دسترس نیستند."
+                                    }
+                                    "factory_player_not_safely_paused" -> when (lang) {
+                                        AppLanguage.AR -> "لم يؤكد مشغّل المصنع التوقف؛ لم نبدأ الصوت المحلي منعاً لتداخل التشغيل."
+                                        AppLanguage.EN -> "The factory player did not confirm Pause; local playback was blocked."
+                                        AppLanguage.FA -> "توقف پخش‌کننده کارخانه تأیید نشد؛ پخش محلی آغاز نشد."
+                                    }
+                                    "selected_track_unavailable" -> when (lang) {
+                                        AppLanguage.AR -> "تعذّر الوصول إلى ملف الأغنية على الفلاشة؛ حدّث مكتبة USB."
+                                        AppLanguage.EN -> "The selected USB file is no longer readable. Refresh the library."
+                                        AppLanguage.FA -> "فایل انتخاب‌شده USB قابل خواندن نیست؛ کتابخانه را تازه‌سازی کنید."
+                                    }
+                                    "logic_service_unavailable" -> when (lang) {
+                                        AppLanguage.AR -> "خدمة إدارة مصادر الصوت في السيارة غير متاحة."
+                                        AppLanguage.EN -> "The vehicle audio-source service is unavailable."
+                                        AppLanguage.FA -> "سرویس مدیریت منبع صدای خودرو در دسترس نیست."
+                                    }
+                                    "logic_source_15_already_owned" -> when (lang) {
+                                        AppLanguage.AR -> "مصدر الصوت المحلي محجوز من جلسة أخرى؛ لم نبدأ التشغيل."
+                                        AppLanguage.EN -> "The local audio source is owned by another session; playback was not started."
+                                        AppLanguage.FA -> "منبع صدای محلی در اختیار نشست دیگری است؛ پخش آغاز نشد."
+                                    }
+                                    "logic_ownership_not_confirmed" -> when (lang) {
+                                        AppLanguage.AR -> "لم تؤكد وحدة السيارة منح مشغّل USB المحلي أولوية الصوت."
+                                        AppLanguage.EN -> "The vehicle did not confirm audio ownership for the local USB player."
+                                        AppLanguage.FA -> "مالکیت صدا برای پخش‌کننده محلی USB تأیید نشد."
+                                    }
+                                    "audio_focus_or_factory_conflict" -> when (lang) {
+                                        AppLanguage.AR -> "تعذّر الحصول على التركيز الصوتي؛ لم نبدأ مشغّل USB المحلي."
+                                        AppLanguage.EN -> "Audio focus could not be acquired; local USB playback was not started."
+                                        AppLanguage.FA -> "تمرکز صدا دریافت نشد؛ پخش‌کننده محلی USB آغاز نشد."
+                                    }
+                                    "bluetooth_handoff_unconfirmed" -> when (lang) {
+                                        AppLanguage.AR -> "لم نتأكد من توقف صوت البلوتوث؛ أوقفنا انتقال USB."
+                                        AppLanguage.EN -> "Bluetooth playback could not be confirmed stopped; USB takeover was blocked."
+                                        AppLanguage.FA -> "توقف صدای بلوتوث تأیید نشد؛ انتقال USB متوقف شد."
+                                    }
+                                    "radio_pause_unconfirmed" -> when (lang) {
+                                        AppLanguage.AR -> "لم نتأكد من إيقاف الراديو؛ أوقفنا انتقال USB."
+                                        AppLanguage.EN -> "Radio could not be confirmed paused; USB takeover was blocked."
+                                        AppLanguage.FA -> "توقف رادیو تأیید نشد؛ انتقال USB متوقف شد."
+                                    }
+                                    "competing_audio_focus_unavailable" -> when (lang) {
+                                        AppLanguage.AR -> "تطبيق آخر ما زال يستخدم الصوت؛ لم نبدأ مشغّل USB."
+                                        AppLanguage.EN -> "Another app still owns audio; local USB playback was not started."
+                                        AppLanguage.FA -> "برنامه دیگری هنوز از صدا استفاده می‌کند؛ پخش USB آغاز نشد."
+                                    }
+                                    "request_superseded" -> when (lang) {
+                                        AppLanguage.AR -> "تغيّر مصدر الصوت أثناء الطلب؛ أعد اختيار الأغنية."
+                                        AppLanguage.EN -> "The audio source changed during the request. Select the track again."
+                                        AppLanguage.FA -> "منبع صدا هنگام درخواست تغییر کرد؛ آهنگ را دوباره انتخاب کنید."
+                                    }
+                                    "audio_ownership_lost" -> when (lang) {
+                                        AppLanguage.AR -> "فُقدت ملكية مصدر الصوت؛ أوقفنا التشغيل المحلي."
+                                        AppLanguage.EN -> "Audio ownership was lost; local playback was stopped."
+                                        AppLanguage.FA -> "مالکیت صدا از دست رفت؛ پخش محلی متوقف شد."
+                                    }
+                                    "media_start_failed" -> when (lang) {
+                                        AppLanguage.AR -> "تعذّر على مشغّل Android فك ترميز هذا الملف."
+                                        AppLanguage.EN -> "Android could not decode or start this audio file."
+                                        AppLanguage.FA -> "اندروید نتوانست این فایل صوتی را رمزگشایی یا اجرا کند."
+                                    }
+                                    "media_pause_failed" -> when (lang) {
+                                        AppLanguage.AR -> "تعذّر إيقاف مشغّل USB المحلي؛ أُغلقت الجلسة لمنع تداخل الصوت."
+                                        AppLanguage.EN -> "The local USB player could not pause; its session was closed to prevent overlapping audio."
+                                        AppLanguage.FA -> "توقف پخش‌کننده محلی USB ناموفق بود؛ برای جلوگیری از هم‌پوشانی صدا، نشست بسته شد."
+                                    }
+                                    "media_prepare_cancelled" -> when (lang) {
+                                        AppLanguage.AR -> "تغيّر طلب التشغيل قبل اكتمال تهيئة الأغنية؛ أُلغي الطلب."
+                                        AppLanguage.EN -> "The playback request changed before track preparation finished; the request was cancelled."
+                                        AppLanguage.FA -> "درخواست پخش پیش از آماده‌شدن آهنگ تغییر کرد؛ درخواست لغو شد."
+                                    }
+                                    "media_restart_failed" -> when (lang) {
+                                        AppLanguage.AR -> "تعذّر استئناف الأغنية بعد انتهائها؛ أوقفنا المشغّل المحلي."
+                                        AppLanguage.EN -> "The track could not restart after completion; the local player was stopped."
+                                        AppLanguage.FA -> "شروع دوباره آهنگ پس از پایان ناموفق بود؛ پخش‌کننده محلی متوقف شد."
+                                    }
+                                    else -> when (lang) {
+                                        AppLanguage.AR -> "تعذّر بدء التشغيل الآمن؛ لم نشغّل مشغّل المصنع."
+                                        AppLanguage.EN -> "Safe playback could not start; the factory player was not started."
+                                        AppLanguage.FA -> "پخش ایمن آغاز نشد؛ پخش‌کننده کارخانه اجرا نشد."
+                                    }
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.error,
+                                maxLines = 2
+                            )
+                        }
+
                         MediaTransportDeck(
-                            isPlaying = mediaState.isPlaying,
+                            isPlaying = localIsPlaying || factoryIsPlaying || (mediaState.usbLocalPlaybackPreparing && mediaState.usbLocalWantsPlayback),
                             strings = strings,
-                            onPrev = onPrev,
-                            onPlayPause = onPlayPause,
-                            onNext = onNext,
+                            onPrev = onLocalPrevious,
+                            onPlayPause = onLocalPlayPause,
+                            onNext = onLocalNext,
                             compact = true,
                             tagPrefix = "usb",
-                            controlsEnabled = mediaState.usbMounted,
+                            controlsEnabled = localPlaybackActive,
                             modifier = Modifier.fillMaxWidth()
                         )
 
@@ -1572,6 +2117,11 @@ private fun UsbTab(
     }
 }
 
+private fun formatUsbPlaybackTime(milliseconds: Long): String {
+    val seconds = milliseconds.coerceAtLeast(0L) / 1_000L
+    return (seconds / 60L).toString() + ":" + (seconds % 60L).toString().padStart(2, '0')
+}
+
 private fun usbFolderChipLabel(
     folderPath: String,
     allFolderPaths: List<String>,
@@ -1579,7 +2129,7 @@ private fun usbFolderChipLabel(
 ): String {
     val segments = folderPath.trim('/').split('/').filter { it.isNotBlank() }
     val leaf = segments.lastOrNull().orEmpty()
-    if (leaf.isBlank() || leaf.matches(Regex("udisk\\d+", RegexOption.IGNORE_CASE))) {
+    if (leaf.isBlank() || leaf.matches(Regex("udisk\\d+|usb(?:[\\w-]+)?|usbotg", RegexOption.IGNORE_CASE))) {
         return rootFolderLabel
     }
     val sameNameCount = allFolderPaths.count {

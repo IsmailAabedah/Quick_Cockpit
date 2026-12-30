@@ -1518,12 +1518,13 @@ class UsbEjectGuardService : Service() {
         private const val NOTIFICATION_ID = 4099
         private const val FIRST_DELAY_MS = 500L
         private const val RETRY_DELTA_MS = 1_000L // total 1500ms after trigger
-        private val USB_INSERTION_RETRY_DELAYS_MS = longArrayOf(350L, 600L, 900L, 1_300L, 1_800L)
+        private val USB_INSERTION_RETRY_DELAYS_MS = longArrayOf(250L, 400L, 500L)
     }
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var recoveryJob: Job? = null
     private var usbInsertionRecoveryJob: Job? = null
+    private var usbInsertionAutoPauseJob: Job? = null
     private var mediaReceiverRegistered = false
     private var usbReceiverRegistered = false
     private var lightsExitReminderJob: Job? = null
@@ -1858,14 +1859,58 @@ class UsbEjectGuardService : Service() {
             "USB media mounted at $path; restoring launcher USB tab"
         )
         usbInsertionRecoveryJob?.cancel()
+        usbInsertionAutoPauseJob?.cancel()
         usbInsertionRecoveryJob = serviceScope.launch {
             bringLauncherToFront(openUsbMedia = true)
-            for (delayMs in USB_INSERTION_RETRY_DELAYS_MS) {
+            var firstAutoplaySuppressionAttempt = true
+
+            fun observeFactoryAutoplay() {
+                if (!app.usbMediaRepository.state.value.serviceBound ||
+                    usbInsertionAutoPauseJob?.isActive == true
+                ) return
+                val forceInitialPause = firstAutoplaySuppressionAttempt
+                firstAutoplaySuppressionAttempt = false
+                usbInsertionAutoPauseJob = serviceScope.launch(Dispatchers.IO) {
+                    if (!forceInitialPause) {
+                        val factoryStopped = app.usbMediaRepository.isFactoryPlaybackStoppedForLocal()
+                        if (factoryStopped == true || !app.usbEjectGuardPolicy.isUsbMediaReturnPending()) return@launch
+                    } else if (!app.usbEjectGuardPolicy.isUsbMediaReturnPending()) {
+                        return@launch
+                    }
+
+                    // Send PAUSE immediately on insertion even if the factory has not started yet.
+                    // Subsequent polls only issue another PAUSE when AIDL reports playback.
+                    delay(100L)
+                    val stopped = app.usbMediaRepository.suppressFactoryAutoplayAfterUsbInsertion {
+                        app.usbEjectGuardPolicy.isUsbMediaReturnPending()
+                    }
+                    val insertionStillPending = app.usbEjectGuardPolicy.isUsbMediaReturnPending()
+                    if (stopped || insertionStillPending) {
+                        app.diagnostics.log(
+                            "UsbEjectGuardService",
+                            if (stopped) "INFO" else "WARN",
+                            if (stopped) "Factory USB auto-play paused after launcher recovery"
+                            else "Factory USB auto-play could not be confirmed stopped after insertion"
+                        )
+                    }
+                }
+            }
+
+            observeFactoryAutoplay()
+            var retryIndex = 0
+            while (app.usbEjectGuardPolicy.isUsbMediaReturnPending()) {
+                val delayMs = if (retryIndex < USB_INSERTION_RETRY_DELAYS_MS.size) {
+                    USB_INSERTION_RETRY_DELAYS_MS[retryIndex]
+                } else {
+                    500L
+                }
                 delay(delayMs)
                 if (!app.usbEjectGuardPolicy.isUsbMediaReturnPending()) break
                 if (!app.usbEjectGuardPolicy.isForeground) {
                     bringLauncherToFront(openUsbMedia = true)
                 }
+                observeFactoryAutoplay()
+                retryIndex += 1
             }
         }
     }
@@ -1912,6 +1957,7 @@ class UsbEjectGuardService : Service() {
     override fun onDestroy() {
         recoveryJob?.cancel()
         usbInsertionRecoveryJob?.cancel()
+        usbInsertionAutoPauseJob?.cancel()
         lightsExitReminderJob?.cancel()
         lightsExitReminderOverlay?.hide()
         lightsExitReminderOverlay = null

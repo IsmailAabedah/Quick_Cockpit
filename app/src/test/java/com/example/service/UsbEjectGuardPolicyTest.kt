@@ -60,6 +60,16 @@ class UsbEjectGuardPolicyTest {
     }
 
     @Test
+    fun defaultUsbInsertionProtectionCoversTheDelayedFactoryStartupWindow() {
+        val policy = UsbEjectGuardPolicy()
+        policy.onActivityResumed(1_000L)
+        assertTrue(policy.onUsbMediaMounted(1_100L))
+
+        assertTrue(policy.isUsbMediaReturnPending(16_099L))
+        assertFalse(policy.isUsbMediaReturnPending(16_101L))
+    }
+
+    @Test
     fun usbReturnWindowExpires() {
         val policy = UsbEjectGuardPolicy(usbInsertionReturnWindowMs = 1_000L)
         policy.onActivityResumed(1_000L)

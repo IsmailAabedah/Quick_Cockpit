@@ -23,8 +23,8 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
-import androidx.lifecycle.ViewModelProvider
 import androidx.room.Room
+import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ApplicationProvider
 import com.example.alerts.ArabicAudioClip
 import com.example.alerts.ArabicAudioManager
@@ -60,6 +60,7 @@ import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Before
@@ -79,6 +80,18 @@ import kotlin.math.abs
 class CockpitTwelveFixesTest {
     @get:Rule
     val composeTestRule = createAndroidComposeRule<MainActivity>()
+
+    @Test
+    fun activityViewModelFactoryUsesTheCurrentActivityApplicationGraph() {
+        val activity = composeTestRule.activity
+        val app = activity.application as QuickCockpitApplication
+        val first = ViewModelProvider(activity)[CockpitViewModel::class.java]
+        val second = ViewModelProvider(activity)[CockpitViewModel::class.java]
+
+        assertSame("AndroidViewModel must receive this Activity's Application", app, first.getApplication())
+        assertSame("The Activity must retain one ViewModel instance", first, second)
+        assertSame("The ViewModel must observe this Application's coordinator state", app.mediaCoordinator.mediaState, first.mediaState)
+    }
 
     @Test
     fun brightnessLockPersistsAndReEnforcesTargetOnExternalChange() {
@@ -165,39 +178,126 @@ class CockpitTwelveFixesTest {
         scope.cancel()
     }
 
-    @Test
+    @Test(timeout = 30_000L)
     fun mediaCoordinatorSelectSourceSwitchesBetweenRadioUsbAndBt() = runBlocking {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         val shadowApp = Shadows.shadowOf(ctx as Application)
         val diag = DiagnosticCenter()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val logic = LogicRepository(diag, scope, Dispatchers.Unconfined)
+        installFakeLogicSourceBinder(logic)
         val mcu = McuRepository(diag, scope, Dispatchers.Unconfined)
         val sys = SystemStateRepository(ctx, diag, scope)
         val usb = UsbMediaRepository(ctx, diag, scope)
-        val bt = BluetoothRepository(ctx, logic, diag, scope, Dispatchers.Unconfined)
-        val radio = RadioRepository(mcu, logic, diag, scope)
+        val bt = BluetoothRepository(
+            ctx, logic, diag, scope, Dispatchers.Unconfined,
+            requestA2dpAcquire = {
+                System.out.println("CI_SOURCE_SWITCH: A2DP request entered")
+                ctx.sendBroadcast(android.content.Intent("net.easyconn.a2dp.acquire")
+                    .setPackage("com.zhonghong.bluetooth"))
+                val previous = logic.querySourceIdSync() ?: logic.state.value.sourceId
+                logic.handleEvent("onSourceChanged", "3", previous.toString())
+                System.out.println("CI_SOURCE_SWITCH: fake Logic acknowledged source 3")
+            }
+        )
+        val radio = RadioRepository(TestRadioMcuPort(), logic, diag, scope, Dispatchers.Unconfined)
         val coordinator = MediaSourceCoordinator(logic, mcu, sys, usb, bt, radio, scope, ctx)
 
-        coordinator.start()
-        delay(60L)
+        try {
+            coordinator.start()
 
-        coordinator.selectSource(MediaSourceType.BLUETOOTH_MUSIC)
-        delay(120L)
-        assertEquals(MediaSourceType.BLUETOOTH_MUSIC, coordinator.mediaState.value.activeSource)
-        assertTrue(shadowApp.broadcastIntents.any { it.action == "net.easyconn.a2dp.acquire" })
+            // Keep the public coordinator API consumed by CockpitViewModel covered by this test.
+            coordinator.setUsbNavigationFolder("/storage/udisk2/Music")
+            val navigationPathField = UsbMediaRepository::class.java
+                .getDeclaredField("navigationFolderPath").apply { isAccessible = true }
+            assertEquals("/storage/udisk2/Music", navigationPathField.get(usb))
+            coordinator.clearUsbNavigationSession()
+            assertEquals(null, navigationPathField.get(usb))
 
-        coordinator.selectSource(MediaSourceType.RADIO)
-        delay(120L)
-        assertEquals(MediaSourceType.RADIO, coordinator.mediaState.value.activeSource)
+            val fakeUsbBinder = object : android.os.Binder() {
+                private var playing = false
+                override fun onTransact(
+                    code: Int,
+                    data: android.os.Parcel,
+                    reply: android.os.Parcel?,
+                    flags: Int
+                ): Boolean {
+                    data.enforceInterface(UsbMediaRepository.IFACE)
+                    when (code) {
+                        UsbMediaRepository.TX_IS_PLAYING -> {
+                            reply?.writeNoException()
+                            reply?.writeInt(if (playing) 1 else 0)
+                            return true
+                        }
+                        UsbMediaRepository.TX_GET_TITLE,
+                        UsbMediaRepository.TX_GET_ALBUM,
+                        UsbMediaRepository.TX_GET_ARTIST -> {
+                            reply?.writeNoException()
+                            reply?.writeString("")
+                            return true
+                        }
+                        UsbMediaRepository.TX_SET_MUSIC_SOURCE -> {
+                            reply?.writeNoException()
+                            return true
+                        }
+                        UsbMediaRepository.TX_PLAY -> {
+                            playing = true
+                            reply?.writeNoException()
+                            return true
+                        }
+                        UsbMediaRepository.TX_PAUSE -> {
+                            playing = false
+                            reply?.writeNoException()
+                            return true
+                        }
+                    }
+                    return super.onTransact(code, data, reply, flags)
+                }
+            }
+            UsbMediaRepository::class.java.getDeclaredField("binder").apply { isAccessible = true }
+                .set(usb, fakeUsbBinder)
+            delay(60L)
 
-        coordinator.selectSource(MediaSourceType.USB_MUSIC)
-        delay(120L)
-        assertEquals(MediaSourceType.USB_MUSIC, coordinator.mediaState.value.activeSource)
+            System.out.println("CI_SOURCE_SWITCH: begin Bluetooth selection")
+            val bluetoothSelected = withTimeout(5_000L) {
+                coordinator.selectSourceAndAwait(MediaSourceType.BLUETOOTH_MUSIC)
+            }
+            System.out.println("CI_SOURCE_SWITCH: Bluetooth selection finished selected=$bluetoothSelected")
+            assertTrue("Bluetooth source selection did not complete within 5s", bluetoothSelected)
+            assertEquals(3, logic.querySourceIdSync())
+            assertTrue(shadowApp.broadcastIntents.any { it.action == "net.easyconn.a2dp.acquire" })
 
-        bt.stop()
-        usb.stop()
-        scope.cancel()
+            System.out.println("CI_SOURCE_SWITCH: begin Radio selection")
+            val radioSelected = withTimeout(6_000L) {
+                coordinator.selectSourceAndAwait(MediaSourceType.RADIO)
+            }
+            System.out.println("CI_SOURCE_SWITCH: Radio selection finished selected=$radioSelected")
+            assertTrue("Radio source selection did not complete within 6s", radioSelected)
+            withTimeout(3_000L) {
+                while (coordinator.mediaState.value.activeSource != MediaSourceType.RADIO) delay(20L)
+            }
+            assertTrue("Radio PLAYSTATE was not confirmed", radio.state.value.isPlaying)
+
+            System.out.println("CI_SOURCE_SWITCH: begin USB selection")
+            val usbSelected = withTimeout(6_000L) {
+                coordinator.selectSourceAndAwait(MediaSourceType.USB_MUSIC)
+            }
+            System.out.println("CI_SOURCE_SWITCH: USB selection finished selected=$usbSelected")
+            assertTrue("USB source selection did not complete within 6s", usbSelected)
+            withTimeout(2_000L) {
+                while (coordinator.mediaState.value.activeSource != MediaSourceType.USB_MUSIC) delay(20L)
+            }
+            assertTrue("Factory USB PLAYSTATE was not confirmed", usb.state.value.isPlaying)
+        } finally {
+            System.out.println("CI_SOURCE_SWITCH: begin coordinator cleanup")
+            try {
+                withTimeout(5_000L) { coordinator.stopAndAwait() }
+                System.out.println("CI_SOURCE_SWITCH: coordinator cleanup completed")
+            } finally {
+                bt.stop()
+                scope.cancel()
+            }
+        }
     }
 
     @Test
@@ -281,67 +381,133 @@ class CockpitTwelveFixesTest {
     @Test
     fun mediaCardNeverClipsAndKeepsLtrTransportOrderAcrossAllSixLayoutsInRtl() {
         pauseComposeClockForContinuousAnimations()
-        val vm = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
-
-        composeTestRule.runOnUiThread {
-            vm.updateSettings { it.copy(language = AppLanguage.AR, showMediaCard = true) }
-            vm.selectMediaSource(MediaSourceType.BLUETOOTH_MUSIC)
-        }
-        composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-            advanceComposeFrameAndIdleMainLooper()
-            vm.mediaState.value.activeSource == MediaSourceType.BLUETOOTH_MUSIC &&
-                composeTestRule.onAllNodesWithTag("media_card").fetchSemanticsNodes().isNotEmpty()
-        }
-
-        DashboardLayoutType.entries.forEach { layout ->
-            composeTestRule.runOnUiThread { vm.applyDashboardLayout(layout) }
-            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-                advanceComposeFrameAndIdleMainLooper()
-                vm.settings.value.layout == layout &&
-                    composeTestRule.onAllNodesWithTag("media_card").fetchSemanticsNodes().isNotEmpty()
+        val vm = activeActivityViewModel()
+        val app = composeTestRule.activity.application as QuickCockpitApplication
+        val logic = app.logicRepository
+        val binderField = logic.javaClass.getDeclaredField("logicBinder").apply { isAccessible = true }
+        val previousBinder = binderField.get(logic)
+        val previousSource = logic.state.value.sourceId
+        val previousThirdSource = logic.state.value.thirdSourceId
+        val previousSettings = vm.settings.value
+        try {
+            // This source may already be 3 because another UI test touched the shared application.
+            // Force and await a real neutral -> Bluetooth edge; StateFlow correctly suppresses
+            // equal-value writes, so assigning 3 again is not a synchronization operation.
+            seedBluetoothPresentationState(logic, vm)
+            composeTestRule.runOnUiThread {
+                vm.updateSettings { it.copy(language = AppLanguage.AR, showMediaCard = true) }
             }
-            advanceComposeAnimationsAndWait()
+            try {
+                composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                    advanceComposeFrameAndIdleMainLooper()
+                    vm.settings.value.language == AppLanguage.AR &&
+                        vm.settings.value.showMediaCard &&
+                        logic.state.value.sourceId == 3 &&
+                        logic.state.value.thirdSourceId == 4096 &&
+                        vm.mediaState.value.rawLogicSourceId == 3 &&
+                        vm.mediaState.value.activeSource == MediaSourceType.BLUETOOTH_MUSIC &&
+                        composeTestRule.onAllNodesWithTag("media_card").fetchSemanticsNodes().isNotEmpty()
+                }
+            } catch (failure: Throwable) {
+                throw AssertionError(
+                    "MediaCard fixture did not settle: logicSource=${logic.state.value.sourceId}, " +
+                        "thirdSource=${logic.state.value.thirdSourceId}, rawSource=${vm.mediaState.value.rawLogicSourceId}, " +
+                        "activeSource=${vm.mediaState.value.activeSource}, language=${vm.settings.value.language}, " +
+                        "showMediaCard=${vm.settings.value.showMediaCard}, route=${vm.currentRoute.value}",
+                    failure
+                )
+            }
 
-            assertTrue(
-                "Bluetooth home card must not show a redundant Stop button on $layout",
-                composeTestRule.onAllNodesWithTag("media_stop_button").fetchSemanticsNodes().isEmpty()
-            )
-            val cardBounds = composeTestRule.onNodeWithTag("media_card").assertIsDisplayed().getBoundsInRoot()
-            val prevBounds = composeTestRule.onNodeWithTag("media_prev_button").assertIsDisplayed().getBoundsInRoot()
-            val playBounds = composeTestRule.onNodeWithTag("media_play_pause_button").assertIsDisplayed().getBoundsInRoot()
-            val nextBounds = composeTestRule.onNodeWithTag("media_next_button").assertIsDisplayed().getBoundsInRoot()
+            DashboardLayoutType.entries.forEach { layout ->
+                composeTestRule.runOnUiThread { vm.applyDashboardLayout(layout) }
+                composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                    advanceComposeFrameAndIdleMainLooper()
+                         vm.settings.value.layout == layout &&
+                        composeTestRule.onAllNodesWithTag("media_card").fetchSemanticsNodes().isNotEmpty()
+                }
+                advanceComposeAnimationsAndWait()
 
-            // Strictly LTR physical order: |< left of Play, Play left of >| even in Arabic RTL
-            assertTrue("Prev button should be left of Next on $layout", prevBounds.left < nextBounds.left)
-            assertTrue("Prev button should be left of Play on $layout", prevBounds.left < playBounds.left)
-            // Zero top/bottom clipping inside MediaCard
-            assertTrue("Play button top clipped on $layout", playBounds.top >= cardBounds.top)
-            assertTrue("Play button bottom clipped on $layout", playBounds.bottom <= cardBounds.bottom + 1.dp)
+                assertTrue(
+                    "Bluetooth home card must not show a redundant Stop button on $layout",
+                    composeTestRule.onAllNodesWithTag("media_stop_button").fetchSemanticsNodes().isEmpty()
+                )
+                val cardBounds = composeTestRule.onNodeWithTag("media_card").assertIsDisplayed().getBoundsInRoot()
+                val prevBounds = composeTestRule.onNodeWithTag("media_prev_button").assertIsDisplayed().getBoundsInRoot()
+                val playBounds = composeTestRule.onNodeWithTag("media_play_pause_button").assertIsDisplayed().getBoundsInRoot()
+                val nextBounds = composeTestRule.onNodeWithTag("media_next_button").assertIsDisplayed().getBoundsInRoot()
+
+                // Strictly LTR physical order: |< left of Play, Play left of >| even in Arabic RTL
+                assertTrue("Prev button should be left of Next on $layout", prevBounds.left < nextBounds.left)
+                assertTrue("Prev button should be left of Play on $layout", prevBounds.left < playBounds.left)
+                assertTrue("Play button top clipped on $layout", playBounds.top >= cardBounds.top)
+                assertTrue("Play button bottom clipped on $layout", playBounds.bottom <= cardBounds.bottom + 1.dp)
+            }
+        } finally {
+            try {
+                composeTestRule.runOnUiThread {
+                    vm.updateSettings { previousSettings }
+                }
+                composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                    advanceComposeFrameAndIdleMainLooper()
+                    vm.settings.value == previousSettings
+                }
+            } finally {
+                composeTestRule.runOnUiThread {
+                    logic.handleEvent("onThirdSourceChanged", previousThirdSource.toString(), "4096")
+                    logic.handleEvent("onSourceChanged", previousSource.toString(), "3")
+                    binderField.set(logic, previousBinder)
+                }
+            }
         }
     }
 
     @Test
     fun mediaHubRestoresActiveBtTabAndTopBarRemainsCompactAndOrdered() {
         pauseComposeClockForContinuousAnimations()
-        val vm = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
+        val vm = activeActivityViewModel()
+
+        // This is a MediaHub/UI test, not a hardware A2DP integration test. Install the
+        // test Binder, force a real neutral -> Bluetooth Logic edge, and wait for the app's
+        // MediaState collector to consume both snapshots before checking the presentation.
+        val app = composeTestRule.activity.application as QuickCockpitApplication
+        val logic = app.logicRepository
+        val binderField = logic.javaClass.getDeclaredField("logicBinder").apply { isAccessible = true }
+        val previousBinder = binderField.get(logic)
+        val previousSource = logic.state.value.sourceId
+        val previousThirdSource = logic.state.value.thirdSourceId
 
         try {
-            // 1. Measure TopStatusStrip baseline height
-            val baseTopBarRect = composeTestRule.onNodeWithTag("top_status_strip").getBoundsInRoot()
-            val baseTopBarHeight = baseTopBarRect.bottom - baseTopBarRect.top
-
-            // 2. Activate Bluetooth source and verify MediaHub auto-opens BT tab with Stop & LTR Prev/Next
+            seedBluetoothPresentationState(logic, vm)
             composeTestRule.runOnUiThread {
                 vm.updateSettings { LauncherSettings().copy(language = AppLanguage.AR, showWeatherCard = true) }
-                vm.selectMediaSource(MediaSourceType.BLUETOOTH_MUSIC)
             }
+
+            // 1. Measure TopStatusStrip baseline height after the fixture has been installed.
+            val baseTopBarRect = composeTestRule.onNodeWithTag("top_status_strip").assertIsDisplayed().getBoundsInRoot()
+            val baseTopBarHeight = baseTopBarRect.bottom - baseTopBarRect.top
+
+            // 2. Verify the fake Logic source and setting write are visible in the ViewModel.
             advanceComposeAnimationsAndWait()
-            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-                advanceComposeFrameAndIdleMainLooper()
-                vm.mediaState.value.activeSource == MediaSourceType.BLUETOOTH_MUSIC &&
-                    vm.settings.value.showWeatherCard &&
-                    composeTestRule.onAllNodesWithTag("top_weather_chip").fetchSemanticsNodes().isEmpty()
+            try {
+                composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                    advanceComposeFrameAndIdleMainLooper()
+                         logic.state.value.sourceId == 3 &&
+                        logic.state.value.thirdSourceId == 4096 &&
+                        vm.mediaState.value.rawLogicSourceId == 3 &&
+                        vm.mediaState.value.activeSource == MediaSourceType.BLUETOOTH_MUSIC &&
+                        vm.settings.value.language == AppLanguage.AR &&
+                        vm.settings.value.showWeatherCard
+                }
+            } catch (failure: Throwable) {
+                throw AssertionError(
+                    "MediaHub fixture did not settle: logicSource=${logic.state.value.sourceId}, " +
+                        "thirdSource=${logic.state.value.thirdSourceId}, rawSource=${vm.mediaState.value.rawLogicSourceId}, " +
+                        "activeSource=${vm.mediaState.value.activeSource}, language=${vm.settings.value.language}, " +
+                        "showWeatherCard=${vm.settings.value.showWeatherCard}",
+                    failure
+                )
             }
+            assertTrue("The seeded BT source must remain reflected in the ViewModel", vm.settings.value.showWeatherCard)
             // Source, weather, GPS and launcher-map shortcuts are intentionally absent from the top bar.
             composeTestRule.onNodeWithTag("top_media_pill").assertDoesNotExist()
             composeTestRule.onNodeWithTag("top_weather_chip").assertDoesNotExist()
@@ -433,14 +599,22 @@ class CockpitTwelveFixesTest {
             )
 
         } finally {
-            composeTestRule.runOnUiThread {
-                vm.updateSettings { LauncherSettings() }
-            }
-            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
-                advanceComposeFrameAndIdleMainLooper()
-                vm.settings.value.topBarShowSettings &&
-                    vm.settings.value.topBarShowClock &&
-                    vm.settings.value.topBarShowMediaPill
+            try {
+                composeTestRule.runOnUiThread {
+                    vm.updateSettings { LauncherSettings() }
+                }
+                composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                    advanceComposeFrameAndIdleMainLooper()
+                    vm.settings.value.topBarShowSettings &&
+                        vm.settings.value.topBarShowClock &&
+                        vm.settings.value.topBarShowMediaPill
+                }
+            } finally {
+                composeTestRule.runOnUiThread {
+                    logic.handleEvent("onThirdSourceChanged", previousThirdSource.toString(), "4096")
+                    logic.handleEvent("onSourceChanged", previousSource.toString(), "3")
+                    binderField.set(logic, previousBinder)
+                }
             }
         }
     }
@@ -477,7 +651,7 @@ class CockpitTwelveFixesTest {
         scope.cancel()
 
         pauseComposeClockForContinuousAnimations()
-        val vm = ViewModelProvider(composeTestRule.activity)[CockpitViewModel::class.java]
+        val vm = activeActivityViewModel()
         try {
             composeTestRule.onNodeWithTag("nav_settings").performClick()
             advanceComposeAnimationsAndWait()
@@ -639,10 +813,8 @@ class CockpitTwelveFixesTest {
     @Test
     fun bluetoothSerialTestSectionIsRemovedFromSettings() {
         pauseComposeClockForContinuousAnimations()
-        val app = composeTestRule.activity.application as QuickCockpitApplication
-        app.logicRepository.handleEvent("onSourceChanged", "3", "0")
-        idleMainLooperBriefly()
-
+        // This is a static Settings-page regression; it does not need to mutate the
+        // application-wide active media source as a test precondition.
         composeTestRule.onNodeWithTag("nav_settings").performClick()
         advanceComposeAnimationsAndWait()
         composeTestRule.onNodeWithTag("settings_cat_1").performClick()
@@ -652,6 +824,97 @@ class CockpitTwelveFixesTest {
             .assertDoesNotExist()
         composeTestRule.onNodeWithTag("bt_serial_test_toggle_play_pause")
             .assertDoesNotExist()
+    }
+
+    /**
+     * Resolve through MainActivity's own per-Activity factory and assert that the ViewModel
+     * is backed by the same Application instance attached to the rendered Activity.
+     */
+    private fun activeActivityViewModel(): CockpitViewModel {
+        val activity = composeTestRule.activity
+        val viewModel = ViewModelProvider(activity)[CockpitViewModel::class.java]
+        assertSame(activity.application, viewModel.getApplication())
+        return viewModel
+    }
+
+    /**
+     * Installs a deterministic Logic Binder and proves the real source pipeline consumes a
+     * new Bluetooth edge. Reassigning source 3 when Logic already contains 3 is a no-op for
+     * StateFlow, so it cannot wake a stale MediaSourceCoordinator snapshot.
+     */
+    private fun seedBluetoothPresentationState(
+        logic: LogicRepository,
+        vm: CockpitViewModel
+    ) {
+        val app = composeTestRule.activity.application as QuickCockpitApplication
+        val coordinator = app.mediaCoordinator
+        assertSame(app, vm.getApplication())
+        assertSame(vm, activeActivityViewModel())
+        assertSame(coordinator.mediaState, vm.mediaState)
+        var neutralSourceId = MediaSourceType.NONE.logicSourceId
+        composeTestRule.runOnUiThread {
+            installFakeLogicSourceBinder(logic)
+            val currentSourceId = logic.state.value.sourceId
+            neutralSourceId = if (currentSourceId == MediaSourceType.NONE.logicSourceId) {
+                MediaSourceType.UNKNOWN.logicSourceId
+            } else {
+                MediaSourceType.NONE.logicSourceId
+            }
+            logic.handleEvent(
+                "onThirdSourceChanged",
+                MediaSourceType.NONE.logicSourceId.toString(),
+                logic.state.value.thirdSourceId.toString()
+            )
+            logic.handleEvent(
+                "onSourceChanged",
+                neutralSourceId.toString(),
+                currentSourceId.toString()
+            )
+        }
+
+        try {
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                advanceComposeFrameAndIdleMainLooper()
+                vm.mediaState.value.rawLogicSourceId == neutralSourceId &&
+                    vm.mediaState.value.rawThirdSourceId == MediaSourceType.NONE.logicSourceId
+            }
+        } catch (failure: Throwable) {
+            throw AssertionError(
+                "MediaSourceCoordinator did not consume neutral Logic edge: " +
+                    "logicSource=${logic.state.value.sourceId}, " +
+                    "rawSource=${vm.mediaState.value.rawLogicSourceId}, " +
+                    "logicThird=${logic.state.value.thirdSourceId}, " +
+                    "rawThird=${vm.mediaState.value.rawThirdSourceId}",
+                failure
+            )
+        }
+
+        composeTestRule.runOnUiThread {
+            logic.handleEvent(
+                "onSourceChanged",
+                MediaSourceType.BLUETOOTH_MUSIC.logicSourceId.toString(),
+                neutralSourceId.toString()
+            )
+        }
+        try {
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                advanceComposeFrameAndIdleMainLooper()
+                logic.state.value.sourceId == MediaSourceType.BLUETOOTH_MUSIC.logicSourceId &&
+                    vm.mediaState.value.rawLogicSourceId == MediaSourceType.BLUETOOTH_MUSIC.logicSourceId &&
+                    vm.mediaState.value.rawThirdSourceId == MediaSourceType.NONE.logicSourceId &&
+                    vm.mediaState.value.activeSource == MediaSourceType.BLUETOOTH_MUSIC
+            }
+        } catch (failure: Throwable) {
+            throw AssertionError(
+                "MediaSourceCoordinator did not consume Bluetooth Logic edge: " +
+                    "logicSource=${logic.state.value.sourceId}, " +
+                    "mediaSource=${vm.mediaState.value.rawLogicSourceId}, " +
+                    "thirdSource=${logic.state.value.thirdSourceId}, " +
+                    "mediaThirdSource=${vm.mediaState.value.rawThirdSourceId}, " +
+                    "activeSource=${vm.mediaState.value.activeSource}",
+                failure
+            )
+        }
     }
 
     /**

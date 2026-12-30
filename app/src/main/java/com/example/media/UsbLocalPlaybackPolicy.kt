@@ -190,10 +190,13 @@ internal fun resolveUsbPageOpenQueue(
 ): List<UsbTrackItem> {
     val root = selectedFolderPath?.let(::normalizeUsbTrackPath)?.takeIf { it.isNotBlank() }
         ?: return tracks
-    return tracks.filter { track ->
+    val folderTracks = tracks.filter { track ->
         val parent = normalizeUsbTrackPath(resolveUsbTrackFolderPath(track))
         parent == root || parent.startsWith(root.trimEnd('/') + "/")
     }
+    // A remembered folder may disappear when a different USB stick is mounted. Treat that
+    // stale selection as "All tracks" instead of leaving the automatic page entry silent.
+    return folderTracks.ifEmpty { tracks }
 }
 
 /** Resume at the saved position, but avoid starting a decoder at its exact end boundary. */

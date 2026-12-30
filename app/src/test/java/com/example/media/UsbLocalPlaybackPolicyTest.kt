@@ -239,7 +239,9 @@ class UsbLocalPlaybackPolicyTest {
 
         assertEquals(listOf(1L, 2L, 3L, 4L), resolveUsbPageOpenQueue(tracks, null).map { it.id })
         assertEquals(listOf(3L, 4L), resolveUsbPageOpenQueue(tracks, "/usb/Rock").map { it.id })
-        assertTrue(resolveUsbPageOpenQueue(tracks, "/usb/Missing").isEmpty())
+        // If a remembered folder vanished with a replaced USB drive, fall back to All tracks.
+        assertEquals(listOf(1L, 2L, 3L, 4L), resolveUsbPageOpenQueue(tracks, "/usb/Missing").map { it.id })
+        assertTrue(resolveUsbPageOpenQueue(emptyList(), "/usb/Missing").isEmpty())
     }
 
     @Test

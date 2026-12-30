@@ -35,6 +35,7 @@ The owner clarified that merely opening the USB music page must start playback. 
 2. A suspended local session resumes its existing track, queue and saved progress.
 3. With no existing session, start index zero of the selected folder queue.
 4. With no selected folder, start index zero of the complete mounted USB library.
+5. If a remembered folder is absent from a newly mounted USB volume, fall back to the complete library rather than silently refusing to autoplay.
 
 The folder selection is lifted to MediaHubScreen scope so switching between Radio/Bluetooth/USB tabs does not silently reset it. The first-page entry path requests READ_EXTERNAL_STORAGE / READ_MEDIA_AUDIO permission before scanning and starting. If permission was denied on first entry, the in-page permission action retries the same folder-aware open request after permission is granted. The USB page-entry path does not send factory PLAY; the isolated local-player ownership, stable factory PAUSE, Logic source-15, focus and call/reverse checks still gate audible playback.
 

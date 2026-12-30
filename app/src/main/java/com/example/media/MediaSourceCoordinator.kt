@@ -677,6 +677,10 @@ class MediaSourceCoordinator(
      * both directions; with All tracks selected, the exact same operation uses the full index.
      */
     private fun stepUsbLocalQueue(forward: Boolean) {
+        // Observe, but do not replace, the current source intent. This lets a NEXT/PREV press
+        // made during Dashboard USB acquisition run after that acquisition completes, while a
+        // genuinely newer source selection still invalidates this transport operation.
+        val intent = sourceIntentCounter.currentIntent()
         scope.launch(ioDispatcher) {
             val local = usbLocalPlaybackController ?: return@launch
             val library = localLibraryState.value
@@ -685,17 +689,14 @@ class MediaSourceCoordinator(
             } else {
                 usbLocalLibraryRepository?.refreshAndAwait()?.tracks.orEmpty()
             }
+            if (!sourceIntentCounter.isCurrent(intent)) return@launch
 
             sourceTransitionGate.withLock {
-                // Do not invalidate an in-flight USB acquisition just because the user pressed
-                // NEXT/PREV while the library or source-15 handoff was still preparing. Wait for
-                // the owner transaction to finish, then verify the live local owner under the
-                // same gate before assigning a fresh transport intent.
-                if (!local.hasLocalSourceReservation ||
+                if (!sourceIntentCounter.isCurrent(intent) ||
+                    !local.hasLocalSourceReservation ||
                     !local.state.value.ownsLogicSource ||
                     isVehiclePlaybackInterlocked(failClosedOnUnknownReverse = true)
                 ) return@withLock
-                val intent = sourceIntentCounter.beginIntent()
 
                 val snapshot = local.state.value
                 val selectedFolder = selectedUsbFolderPathState.value

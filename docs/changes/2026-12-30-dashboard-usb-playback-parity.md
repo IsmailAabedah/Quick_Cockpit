@@ -23,6 +23,8 @@
 - Explicit Play All clears the app-selected folder; Play Folder updates it. The Media Hub filter UI mirrors the app-scoped state.
 - Capture the MediaPlayer position on its dedicated HandlerThread during Pause from either interface. Preserve the existing stable OEM PAUSE, Logic source-15 ownership, Android audio-focus and call/reverse safety gates.
 
+- NEXT/PREV reads the current source-intent generation without changing it. It waits behind an in-flight USB acquisition and acts only after source-15 ownership is verified; a newer source selection still invalidates it.
+
 ## Regression coverage
 
 - Policy tests verify full-library vs selected-folder/descendant scope, missing-folder fallback, and directional Next/Previous entry when the current track is outside the chosen folder.

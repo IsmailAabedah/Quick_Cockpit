@@ -102,15 +102,15 @@ class TripMaintenanceThemeIntegrationTest {
                             onCancelZeroToHundred = {},
                             onClearTrips = {},
                             onDeleteTrip = {},
-                            onAddFuelLog = { liters, cost, odometer, fullTank, note ->
+                            onAddFuelLog = { liters, cost, odometer, fullTank, refillDateMs ->
                                 val record = com.example.data.FuelLogEntity(
                                     id = nextId,
-                                    timestampMs = System.currentTimeMillis() + nextId,
+                                    timestampMs = refillDateMs,
                                     liters = liters,
                                     cost = cost,
                                     odometerKm = odometer,
                                     fullTank = fullTank,
-                                    note = note
+                                    note = ""
                                 )
                                 nextId += 1L
                                 fuelLogsState.value = fuelLogsState.value + record
@@ -238,6 +238,20 @@ class TripMaintenanceThemeIntegrationTest {
         // because a blocking semantics sync cannot be interrupted by the outer wall-clock timeout.
         composeTestRule.onNodeWithTag("tab_fuel").performClick()
         composeTestRule.onNodeWithTag("open_fuel_entry_form").performClick()
+
+        // The former free-form note field is replaced by a compact date control. Today is
+        // preselected, and the control stays within the same compact field row.
+        val dateNode = composeTestRule.onNodeWithTag("fuel_entry_date")
+        dateNode.assertIsDisplayed().assertTextContains("التاريخ")
+        dateNode.assertTextContains(
+            com.example.ui.theme.NumeralFormatter.formatDate(
+                System.currentTimeMillis(),
+                settings.calendarType,
+                settings.language,
+                settings.numeralStyle
+            )
+        )
+        composeTestRule.onAllNodesWithTag("fuel_entry_note").assertCountEquals(0)
 
         // Save a partial refill with Arabic/Persian keyboard digits.
         composeTestRule.onNodeWithTag("fuel_entry_liters").performTextInput("۱۲٫۵")

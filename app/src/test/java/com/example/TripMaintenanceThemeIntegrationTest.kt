@@ -242,15 +242,14 @@ class TripMaintenanceThemeIntegrationTest {
         // The former free-form note field is replaced by a compact date control. Today is
         // preselected, and the control stays within the same compact field row.
         val dateNode = composeTestRule.onNodeWithTag("fuel_entry_date")
-        dateNode.assertIsDisplayed().assertTextContains("التاريخ")
-        dateNode.assertTextContains(
-            com.example.ui.theme.NumeralFormatter.formatDate(
-                System.currentTimeMillis(),
-                com.example.model.CalendarType.GREGORIAN,
-                AppLanguage.AR,
-                com.example.model.NumeralStyle.WESTERN
-            )
+        val todayDateText = com.example.ui.theme.NumeralFormatter.formatDate(
+            System.currentTimeMillis(),
+            com.example.model.CalendarType.GREGORIAN,
+            AppLanguage.AR,
+            com.example.model.NumeralStyle.WESTERN
         )
+        dateNode.assertIsDisplayed().assertTextContains("التاريخ")
+        dateNode.assertTextContains(todayDateText)
         composeTestRule.onAllNodesWithTag("fuel_entry_note").assertCountEquals(0)
 
         // Save a partial refill with Arabic/Persian keyboard digits.
@@ -268,6 +267,15 @@ class TripMaintenanceThemeIntegrationTest {
         assertEquals(12.5, partialLog.liters, 0.001)
         assertEquals(45_000.0, partialLog.odometerKm, 0.001)
         assertEquals(1_250.0, partialLog.cost!!, 0.001)
+        assertEquals(
+            todayDateText,
+            com.example.ui.theme.NumeralFormatter.formatDate(
+                partialLog.timestampMs,
+                com.example.model.CalendarType.GREGORIAN,
+                AppLanguage.AR,
+                com.example.model.NumeralStyle.WESTERN
+            )
+        )
         assertTrue(partialLog.fullTank.not())
         composeTestRule.onNodeWithTag("fuel_log_type_icon_${partialLog.id}").assertIsDisplayed()
         assertFuelHistoryIconIsReadOnly(partialLog, savedRecords)

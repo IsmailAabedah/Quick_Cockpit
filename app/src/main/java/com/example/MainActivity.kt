@@ -856,7 +856,7 @@ fun CockpitRoot(viewModel: CockpitViewModel) {
                                     onCancelZeroToHundred = { viewModel.cancelZeroToHundred() },
                                     onClearTrips = { viewModel.clearTrips() },
                                     onDeleteTrip = { viewModel.deleteTrip(it) },
-                                    onAddFuelLog = { l, c, o, full, note -> viewModel.addFuelLog(l, c, o, full, note) },
+                                    onAddFuelLog = { l, c, o, full, refillDateMs -> viewModel.addFuelLog(l, c, o, full, refillDateMs) },
                                     onDeleteFuelLog = { viewModel.deleteFuelLog(it) },
                                     onUpdateMaintenance = { viewModel.updateMaintenanceItem(it) },
                                     onToggleMaintenanceNotifications = { viewModel.toggleMaintenanceNotifications(it) },
